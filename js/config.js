@@ -1,5 +1,5 @@
 // ====== Réglages faciles à modifier ======
-export const GAME_TITLE = 'Mission Cadeaux';
+export const GAME_TITLE = 'Pinouille Cadeaux Run';
 export const MESSAGE = 'Joyeux Noël Enelia, Mila, Irina et Aidan ! 🎄<br>Bisous, Tonton Brice';
 const FAST = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fast'); // mode test rapide
 export const RACE_SECONDS = FAST ? 12 : 75;        // durée d'une manche de course

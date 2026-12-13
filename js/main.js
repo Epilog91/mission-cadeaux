@@ -135,7 +135,7 @@ document.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => send(
 $('bStart').onclick = () => send({ t: 'start' });
 $('bShare').onclick = async () => {
   const url = location.origin + location.pathname + '?code=' + code + (params.has('local') ? '&local=1' : '');
-  try { if (navigator.share) await navigator.share({ title: 'Mission Cadeaux', text: `Rejoins ma partie ! Code : ${code}`, url }); else { await navigator.clipboard.writeText(url); toast('Lien copié !'); } } catch (e) {}
+  try { if (navigator.share) await navigator.share({ title: 'Pinouille Cadeaux Run', text: `Rejoins ma partie ! Code : ${code}`, url }); else { await navigator.clipboard.writeText(url); toast('Lien copié !'); } } catch (e) {}
 };
 function renderLobby() {
   $('lobbyCode').textContent = lobby.code || code;
