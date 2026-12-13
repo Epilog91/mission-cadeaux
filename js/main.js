@@ -45,6 +45,14 @@ const sfx = {
   fanfare: () => [523, 659, 784, 659, 784, 1047].forEach((f, i) => beep(f, 0.22, 'triangle', 0.12, i * 0.13)),
 };
 document.addEventListener('pointerdown', audio, { passive: true });
+// musique du jeu (démarre au premier toucher, bouton pour couper, choix mémorisé)
+const music = $('music'); music.volume = 0.45;
+let musicOn = true; try { musicOn = localStorage.getItem('pinouille-music') !== 'off'; } catch (e) {}
+function syncMusic() { $('bMusic').textContent = musicOn ? '🔊' : '🔇'; if (musicOn) music.play().catch(() => {}); else music.pause(); }
+$('bMusic').textContent = musicOn ? '🔊' : '🔇';
+$('bMusic').addEventListener('click', (e) => { e.stopPropagation(); musicOn = !musicOn; try { localStorage.setItem('pinouille-music', musicOn ? 'on' : 'off'); } catch (er) {} syncMusic(); });
+document.addEventListener('pointerdown', () => { if (musicOn && music.paused) music.play().catch(() => {}); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else if (musicOn) music.play().catch(() => {}); });
 
 let wakeLock = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => (wakeLock = null)); } } catch (e) {} }
