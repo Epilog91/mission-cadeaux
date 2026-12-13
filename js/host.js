@@ -62,7 +62,10 @@ export class Host {
       case 'start': if (from === 'local' && this.phase === 'lobby' && this.connected().length) this.run(); break;
       case 'again': if (from === 'local' && this.phase === 'final') this.reset(); break;
       case 'in':
-        if (me) { let x = +msg.x || 0, y = +msg.y || 0; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } me.ix = x; me.iy = y; }
+        if (me) { let x = +msg.x || 0, y = +msg.y || 0; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } me.ix = x; me.iy = y; me.tx = null; }
+        break;
+      case 'to': // suivre le doigt : aller vers ce point du terrain
+        if (me && Number.isFinite(+msg.x) && Number.isFinite(+msg.y)) { me.tx = Math.max(85, Math.min(W - 85, +msg.x)); me.ty = Math.max(110, Math.min(H - 100, +msg.y)); }
         break;
       case 'ans':
         if (me && this.quiz && msg.n === this.quiz.n && !(me.kid in this.quiz.answers)) {
@@ -131,7 +134,7 @@ export class Host {
   race(round, dur, target) {
     return new Promise((resolve) => {
       const ps = [...this.players.values()];
-      ps.forEach((p, i) => { const a = Math.PI / 4 + (i / ps.length) * Math.PI * 2; p.x = SLEIGH.x + Math.cos(a) * 210; p.y = SLEIGH.y + Math.sin(a) * 360; p.carry = []; p.stun = 0; p.inv = 0; p.round = 0; p.face = p.x < W / 2 ? 1 : -1; p.ix = p.iy = 0; });
+      ps.forEach((p, i) => { const a = Math.PI / 4 + (i / ps.length) * Math.PI * 2; p.x = SLEIGH.x + Math.cos(a) * 210; p.y = SLEIGH.y + Math.sin(a) * 360; p.carry = []; p.stun = 0; p.inv = 0; p.round = 0; p.face = p.x < W / 2 ? 1 : -1; p.ix = p.iy = 0; p.tx = null; });
       this.gifts = []; this.balls = []; this.gid = 0;
       let left = dur, ballT = 2.5, tick = 0, events = [];
       const nGifts = () => 4 + 2 * Math.max(1, this.connected().length);
@@ -149,8 +152,13 @@ export class Host {
           if (p.inv > 0) p.inv -= DT;
           if (p.stun > 0) { p.stun -= DT; continue; }
           const sp = SPEED * (1 - 0.08 * p.carry.length);
-          p.x = Math.max(85, Math.min(W - 85, p.x + p.ix * sp * DT));
-          p.y = Math.max(110, Math.min(H - 100, p.y + p.iy * sp * DT));
+          let stepLen = sp * DT;
+          if (p.tx != null) {
+            const dx = p.tx - p.x, dy = p.ty - p.y, dist = Math.hypot(dx, dy);
+            if (dist < 4) { p.ix = p.iy = 0; } else { p.ix = dx / dist; p.iy = dy / dist; stepLen = Math.min(stepLen, dist); }
+          }
+          p.x = Math.max(85, Math.min(W - 85, p.x + p.ix * stepLen));
+          p.y = Math.max(110, Math.min(H - 100, p.y + p.iy * stepLen));
           if (Math.abs(p.ix) > 0.15) p.face = p.ix > 0 ? 1 : -1;
           // ramasser
           if (p.carry.length < MAX_CARRY) {

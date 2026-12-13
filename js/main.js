@@ -72,6 +72,12 @@ $('codeIn').oninput = (e) => { e.target.value = e.target.value.toUpperCase().rep
 $('codeIn').onkeydown = (e) => { if (e.key === 'Enter') $('bJoin').click(); };
 if (params.get('code')) { $('joinBox').style.display = 'flex'; $('codeIn').value = params.get('code').toUpperCase().slice(0, 4); }
 
+function renderMe() {
+  $('meBox').innerHTML = myKid ? `${chip(myKid)}<button class="ghost" id="bChange">Changer de personnage</button>` : '';
+  if ($('bChange')) $('bChange').onclick = () => showPick();
+}
+try { const k = localStorage.getItem('pinouille-kid'); if (KID_IDS.includes(k)) myKid = k; } catch (e) {}
+setTimeout(() => { if (myKid) renderMe(); else showPick(); }, 0);
 $('bCreate').onclick = () => startHost();
 function startHost(tries = 0) {
   audio(); keepAwake();
@@ -81,7 +87,7 @@ function startHost(tries = 0) {
   net = createHost(code, {
     onMessage: (f, m) => host.handle(f, m),
     onLeave: (f) => host.leave(f),
-    onReady: () => { $('homeErr').textContent = ''; host.handle('local', { t: 'hello' }); showPick(); },
+    onReady: () => { $('homeErr').textContent = ''; host.handle('local', { t: 'hello' }); if (myKid) send({ t: 'pick', kid: myKid }); else showPick(); },
     onError: (e) => {
       if (e && e.type === 'unavailable-id' && tries < 3) { net.close(); startHost(tries + 1); return; }
       if (currentScreen === 'home') $('homeErr').textContent = 'Impossible de créer la partie. Vérifie la connexion internet et réessaie.';
@@ -126,7 +132,11 @@ function retry() {
 function showPick() {
   const taken = new Set(lobby.players.filter((p) => p.on && p.kid !== myKid).map((p) => p.kid));
   $('pickGrid').innerHTML = KID_IDS.map((k) => `<div class="card ${taken.has(k) ? 'taken' : ''}" data-kid="${k}" style="--c:${col(k)}">${av(k)}${name(k)}${taken.has(k) ? '<div class="sub">déjà pris</div>' : ''}</div>`).join('');
-  $('pickGrid').querySelectorAll('.card').forEach((el) => (el.onclick = () => { $('pickErr').textContent = ''; send({ t: 'pick', kid: el.dataset.kid }); }));
+  $('pickGrid').querySelectorAll('.card').forEach((el) => (el.onclick = () => {
+    $('pickErr').textContent = '';
+    if (!role) { myKid = el.dataset.kid; try { localStorage.setItem('pinouille-kid', myKid); } catch (e) {} renderMe(); show('home'); return; }
+    send({ t: 'pick', kid: el.dataset.kid });
+  }));
   show('pick');
 }
 
@@ -158,8 +168,8 @@ function onMsg(m) {
       else if (currentScreen === 'lobby') renderLobby();
       else if (currentScreen === 'pick') showPick();
       break;
-    case 'you': myKid = m.kid; renderLobby(); if (lobby.phase === 'lobby' || currentScreen === 'pick') show('lobby'); break;
-    case 'taken': $('pickErr').textContent = m.started ? 'La partie a déjà commencé sans ce personnage' : 'Ce personnage est déjà pris !'; break;
+    case 'you': myKid = m.kid; try { localStorage.setItem('pinouille-kid', myKid); } catch (e) {} renderLobby(); if (lobby.phase === 'lobby' || currentScreen === 'pick' || currentScreen === 'home') show('lobby'); break;
+    case 'taken': if (currentScreen !== 'pick') showPick(); $('pickErr').textContent = m.started ? 'La partie a déjà commencé sans ce personnage' : 'Ce personnage est déjà pris !'; break;
     case 'intro': showIntro(m); break;
     case 'raceStart': startRace(m); break;
     case 's': raceState(m); break;
@@ -260,7 +270,7 @@ async function startRace(m) {
   show('race'); resize();
   cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
 }
-function stopRace() { cancelAnimationFrame(raf); raf = 0; setJoy(null); }
+function stopRace() { cancelAnimationFrame(raf); raf = 0; dragging = false; target = null; }
 function resize() { const d = Math.min(2, devicePixelRatio || 1); cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; }
 addEventListener('resize', () => { if (currentScreen === 'race') resize(); });
 
@@ -291,6 +301,7 @@ function draw(t) {
   const hudH = $('hud').offsetHeight * d;
   const s = Math.min(cw / W, (ch - hudH) / H);
   const ox = (cw - W * s) / 2, oy = hudH + (ch - hudH - H * s) / 2;
+  xform = { s, ox, oy, d };
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0f3b2e'; ctx.fillRect(0, 0, cw, ch);
   ctx.setTransform(s, 0, 0, s, ox, oy);
   ctx.drawImage(bgCanvas, 0, 0);
@@ -345,6 +356,8 @@ function draw(t) {
     ctx.fillStyle = '#fff'; ctx.fillText(label, p.x, p.y + 96);
     if (me) { ctx.fillStyle = col(p.kid); ctx.beginPath(); ctx.moveTo(p.x - 14, p.y - 150 - bob); ctx.lineTo(p.x + 14, p.y - 150 - bob); ctx.lineTo(p.x, p.y - 130 - bob); ctx.fill(); }
   }
+  // repère du doigt
+  if (target && dragging) { ctx.strokeStyle = col(myKid) || '#fff'; ctx.lineWidth = 5; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(target[0], target[1], 26 + Math.sin(t / 120) * 4, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
   // textes flottants
   ctx.font = 'bold 40px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
   for (const pp of race.pops) { pp.t += 1 / 60; ctx.globalAlpha = Math.max(0, 1 - pp.t); ctx.fillStyle = pp.c; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.strokeText(pp.txt, pp.x, pp.y - pp.t * 80); ctx.fillText(pp.txt, pp.x, pp.y - pp.t * 80); }
@@ -370,10 +383,21 @@ function pushInput(force) {
   if (key === sentVec || (!force && now - lastSent < 45)) { if (key !== sentVec) setTimeout(() => pushInput(true), 50); return; }
   sentVec = key; lastSent = now; send({ t: 'in', x: +inVec[0].toFixed(2), y: +inVec[1].toFixed(2) });
 }
-cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); setJoy([e.clientX, e.clientY]); });
-cv.addEventListener('pointermove', (e) => { e.preventDefault(); moveJoy(e.clientX, e.clientY); });
-cv.addEventListener('pointerup', () => setJoy(null));
-cv.addEventListener('pointercancel', () => setJoy(null));
+// suivre le doigt : on envoie le point visé sur le terrain
+let xform = null, target = null, lastTo = 0, toTimer = 0;
+function aim(e) {
+  if (!xform) return;
+  const fx = (e.clientX * xform.d - xform.ox) / xform.s, fy = (e.clientY * xform.d - xform.oy) / xform.s;
+  target = [fx, fy];
+  const now = performance.now(); clearTimeout(toTimer);
+  const go = () => { lastTo = performance.now(); send({ t: 'to', x: Math.round(target[0]), y: Math.round(target[1]) }); };
+  if (now - lastTo > 50) go(); else toTimer = setTimeout(go, 50);
+}
+let dragging = false;
+cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); dragging = true; aim(e); });
+cv.addEventListener('pointermove', (e) => { e.preventDefault(); if (dragging) aim(e); });
+cv.addEventListener('pointerup', () => { dragging = false; });
+cv.addEventListener('pointercancel', () => { dragging = false; });
 const keys = new Set();
 addEventListener('keydown', (e) => { if (currentScreen !== 'race') return; keys.add(e.key); keyVec(); });
 addEventListener('keyup', (e) => { keys.delete(e.key); if (currentScreen === 'race') keyVec(); });
