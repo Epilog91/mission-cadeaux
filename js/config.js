@@ -7,6 +7,8 @@ export const ROUNDS = FAST ? 2 : 3;               // nombre de manches de course
 export const QUIZ_QUESTIONS = FAST ? 2 : 4;       // questions entre deux manches
 export const QUIZ_SECONDS = FAST ? 5 : 15;        // temps pour répondre
 export const COOP_TARGET_PER_PLAYER = 30; // objectif de points par joueur et par manche en coop
+export const BOOST_MULT = 1.7;        // vitesse avec une canette BOOST
+export const BOOST_SECONDS = 5;       // durée du boost
 export const COOP_BONUS_SECONDS = 3;   // secondes gagnées par bonne réponse en coop
 
 // q = question, a = réponses (la PREMIÈRE est la bonne, elles sont mélangées en jeu), f = le petit commentaire après

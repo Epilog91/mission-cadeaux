@@ -37,6 +37,7 @@ const sfx = {
   gold: () => { beep(988, 0.1, 'triangle'); beep(1319, 0.15, 'triangle', 0.15, 0.08); },
   deliver: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.15, 'triangle', 0.12, i * 0.07)),
   hit: () => { beep(140, 0.3, 'sawtooth', 0.12); if (navigator.vibrate) navigator.vibrate(150); },
+  boost: () => [440, 660, 880, 1320].forEach((f, i) => beep(f, 0.1, 'sawtooth', 0.07, i * 0.05)),
   tick: () => beep(660, 0.1, 'square', 0.06),
   go: () => beep(990, 0.35, 'square', 0.08),
   good: () => [659, 880].forEach((f, i) => beep(f, 0.18, 'triangle', 0.15, i * 0.1)),
@@ -229,6 +230,19 @@ function giftSprite(c, gold) {
   x.beginPath(); x.ellipse(30, 16, 10, 7, -0.5, 0, 7); x.ellipse(50, 16, 10, 7, 0.5, 0, 7); x.fill(); x.stroke();
   return (giftSpr[key] = cv);
 }
+let canSpr = null;
+function canSprite() {
+  if (canSpr) return canSpr;
+  const cv2 = document.createElement('canvas'); cv2.width = 60; cv2.height = 90; const x = cv2.getContext('2d');
+  const g = x.createLinearGradient(8, 0, 52, 0); g.addColorStop(0, '#1b3fa0'); g.addColorStop(0.45, '#4f7cf0'); g.addColorStop(1, '#13307a');
+  x.fillStyle = '#c9ced6'; x.fillRect(12, 6, 36, 8); x.fillRect(12, 76, 36, 8);
+  x.fillStyle = g; x.fillRect(10, 12, 40, 66);
+  x.strokeStyle = '#2b1d16'; x.lineWidth = 3; x.strokeRect(10, 6, 40, 78);
+  x.fillStyle = '#c0c4cc'; x.fillRect(10, 30, 40, 26);
+  x.fillStyle = '#f5c518'; x.beginPath(); x.moveTo(34, 31); x.lineTo(22, 45); x.lineTo(30, 45); x.lineTo(25, 56); x.lineTo(39, 40); x.lineTo(31, 40); x.closePath(); x.fill();
+  x.fillStyle = '#fff'; x.font = 'bold 11px Arial'; x.textAlign = 'center'; x.fillText('BOOST', 30, 72);
+  return (canSpr = cv2);
+}
 let bgCanvas = null;
 function buildBg() {
   if (bgCanvas) return bgCanvas;
@@ -282,8 +296,11 @@ function raceState(m) {
     const mine = kid === myKid;
     if (ev === 'pick' && mine) (v ? sfx.gold : sfx.pick)();
     if (ev === 'deliver') { if (mine || race.m.mode === 'coop') sfx.deliver(); race.pops.push({ x: SLEIGH.x, y: SLEIGH.y - 60, t: 0, txt: `+${v}`, c: col(kid) }); }
+    if (ev === 'boost') { if (mine) sfx.boost(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'BOOST ⚡', c: '#2e5bd8' }); }
     if (ev === 'hit') { if (mine) sfx.hit(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'Paf ! ❄️', c: '#2e86de' }); }
   }
+  const dog = m.p.find((q) => q[0] === 'akino');
+  if (dog && race.dogState !== dog[10]) { if (race.dogState === 2 && dog[10] === 0.5) toast('🐶 Akino est épuisé ! 🐢', 2000); race.dogState = dog[10]; }
   // HUD
   const tl = Math.ceil(m.tl); $('timer').textContent = tl; $('timer').style.color = tl <= 10 ? '#d62828' : '#b3202a';
   if (race.m.mode === 'coop') {
@@ -320,6 +337,12 @@ function draw(t) {
       ctx.drawImage(sp, gx - 36, gy - 40 + bounce, 72, 72);
     }
   }
+  // canettes BOOST
+  for (const [, cx, cy, z] of cur.c || []) {
+    ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(cx, cy + 26, 20, 7, 0, 0, 7); ctx.fill();
+    ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t / 150); ctx.fillStyle = '#7fb2ff'; ctx.beginPath(); ctx.arc(cx, cy - z * 7, 46, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.drawImage(canSprite(), cx - 28, cy - 44 - z * 7 + Math.sin(t / 200) * 3, 56, 84);
+  }
   // boules de neige
   cur.b.forEach(([bx, by], i) => {
     if (prev && prev.b.length === cur.b.length) { bx = prev.b[i][0] + (bx - prev.b[i][0]) * a; }
@@ -332,7 +355,7 @@ function draw(t) {
     let [kid, x, y] = p;
     const q = prev && prev.p.find((pp) => pp[0] === kid);
     if (q) { x = q[1] + (x - q[1]) * a; y = q[2] + (y - q[2]) * a; }
-    return { kid, x, y, face: p[3], carry: p[4], gold: p[5], st: p[6], on: p[8] };
+    return { kid, x, y, face: p[3], carry: p[4], gold: p[5], st: p[6], on: p[8], boost: p[9], dog: p[10] };
   }).sort((u, v) => u.y - v.y);
   for (const p of ps) {
     const lp = race.lastPos[p.kid]; const moving = lp && Math.hypot(lp[0] - p.x, lp[1] - p.y) > 0.5; race.lastPos[p.kid] = [p.x, p.y];
@@ -340,6 +363,11 @@ function draw(t) {
     const me = p.kid === myKid;
     ctx.fillStyle = me ? col(p.kid) + '88' : 'rgba(0,0,0,.18)';
     ctx.beginPath(); ctx.ellipse(p.x, p.y + 52, 62, 16, 0, 0, 7); ctx.fill();
+    if (p.boost) { // traînée de vitesse
+      ctx.strokeStyle = '#4f7cf0'; ctx.lineWidth = 6; ctx.globalAlpha = 0.6;
+      for (let i = 0; i < 3; i++) { const yy = p.y - 40 + i * 28 - bob, xx = p.x - p.face * 90; ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx - p.face * (40 + 20 * Math.sin(t / 60 + i)), yy); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
     if (p.st === 2 && Math.floor(t / 100) % 2) ctx.globalAlpha = 0.4;
     if (!p.on) ctx.globalAlpha = 0.35;
     // cadeaux portés (derrière le cavalier)
@@ -348,6 +376,7 @@ function draw(t) {
     ctx.drawImage(sprites[p.kid], -88, -122, 180, 198);
     ctx.restore();
     ctx.globalAlpha = 1;
+    if (p.boost || (p.dog && p.dog !== 1)) { ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(p.boost ? '⚡' : p.dog > 1 ? '🚀' : '🐢', p.x + 70, p.y - 100 - bob); }
     if (p.st === 1) { ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💫', p.x + Math.sin(t / 80) * 20, p.y - 120); }
     // étiquette du prénom
     ctx.font = 'bold 26px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
