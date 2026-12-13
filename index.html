@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f3b2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mission Cadeaux">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Mission Cadeaux</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f3b2e; color: #fff;
+    font-family: "Trebuchet MS", "Arial Rounded MT Bold", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+    padding: calc(16px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom)); text-align: center; overflow-y: auto; }
+  .screen.on { display: flex; }
+  #snowbg { position: fixed; inset: 0; pointer-events: none; }
+  h1 { font-size: 40px; margin: 0 0 6px; color: #fff; text-shadow: 0 4px 0 #b3202a, 0 6px 14px #0008; letter-spacing: 1px; }
+  h2 { font-size: 28px; margin: 6px 0 12px; }
+  .msg { font-size: 18px; color: #ffe9a8; margin: 10px 0 26px; line-height: 1.4; }
+  button { font: inherit; font-weight: bold; border: 0; border-radius: 18px; padding: 16px 26px; font-size: 20px; color: #fff;
+    background: #d62828; box-shadow: 0 5px 0 #8f1520; margin: 8px; min-width: 230px; cursor: pointer; touch-action: manipulation; }
+  button:active { transform: translateY(3px); box-shadow: 0 2px 0 #8f1520; }
+  button.green { background: #27ae60; box-shadow: 0 5px 0 #17703c; }
+  button.ghost { background: #ffffff22; box-shadow: none; min-width: 0; font-size: 16px; padding: 10px 16px; }
+  button:disabled { opacity: .35; }
+  input { font: inherit; font-size: 34px; letter-spacing: 10px; text-align: center; width: 220px; padding: 10px; border-radius: 14px;
+    border: 3px solid #ffe9a8; background: #fff; color: #222; text-transform: uppercase; margin: 8px; }
+  .err { color: #ffb3b3; min-height: 24px; margin: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; width: min(460px, 100%); }
+  .card { background: #fff; border-radius: 18px; padding: 6px 4px 8px; border: 4px solid var(--c); color: var(--c); font-weight: bold; font-size: 17px; cursor: pointer; }
+  .card svg { width: 100%; height: auto; max-height: 17vh; display: block; }
+  .card.taken { opacity: .3; pointer-events: none; }
+  .card .sub { font-size: 13px; color: #888; font-weight: normal; }
+  .code { font-size: 54px; letter-spacing: 12px; font-weight: bold; background: #fff; color: #b3202a; border-radius: 16px; padding: 6px 18px 6px 30px; margin: 6px 0 4px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 14px 0; }
+  .chip { width: 82px; text-align: center; font-size: 15px; font-weight: bold; }
+  .chip .av { width: 72px; height: 72px; border-radius: 50%; background: #fff; border: 4px solid var(--c); overflow: hidden; margin: 0 auto 4px; }
+  .chip .av svg { width: 100%; height: auto; margin-top: 2px; }
+  .chip.off { opacity: .35; }
+  .seg { display: flex; background: #ffffff22; border-radius: 16px; padding: 4px; margin: 10px 0; }
+  .seg button { margin: 0; min-width: 0; flex: 1; background: transparent; box-shadow: none; font-size: 17px; padding: 12px 14px; }
+  .seg button.sel { background: #ffe9a8; color: #6b2a00; }
+  .hint { color: #cfe8dc; font-size: 15px; margin: 4px 0; max-width: 420px; }
+  /* intro */
+  #intro h1 { font-size: 44px; }
+  #introSub { font-size: 21px; line-height: 1.4; max-width: 440px; color: #ffe9a8; }
+  #introCount { font-size: 110px; font-weight: bold; margin-top: 20px; min-height: 130px; color: #fff; text-shadow: 0 6px 0 #b3202a; }
+  /* course */
+  #race { padding: 0; justify-content: flex-start; }
+  #hud { position: absolute; top: 0; left: 0; right: 0; padding: calc(6px + env(safe-area-inset-top)) 10px 6px; display: flex; align-items: center; gap: 8px; z-index: 2; background: #0f3b2ecc; }
+  #timer { font-size: 26px; font-weight: bold; min-width: 64px; background: #fff; color: #b3202a; border-radius: 12px; padding: 2px 8px; }
+  #scores { flex: 1; display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+  .sc { display: flex; align-items: center; gap: 4px; background: var(--c); border-radius: 12px; padding: 2px 8px 2px 3px; font-weight: bold; font-size: 17px; }
+  .sc svg { width: 26px; height: 26px; background: #fff; border-radius: 50%; }
+  .sc.me { outline: 3px solid #ffe9a8; }
+  #teamBar { flex: 1; height: 26px; background: #ffffff33; border-radius: 13px; position: relative; overflow: hidden; display: none; }
+  #teamFill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #f5c518, #ff8c00); width: 0; transition: width .3s; }
+  #teamTxt { position: absolute; inset: 0; font-weight: bold; line-height: 26px; font-size: 16px; color: #3a2000; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #joy { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 4px solid #ffffff99; background: #ffffff22; display: none; pointer-events: none; transform: translate(-50%, -50%); z-index: 3; }
+  #joyK { position: absolute; width: 54px; height: 54px; border-radius: 50%; background: #ffffffcc; left: 33px; top: 33px; }
+  #raceHelp { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-weight: bold; color: #fff; text-shadow: 0 2px 4px #000a; font-size: 17px; pointer-events: none; z-index: 2; transition: opacity 1s; padding: 0 20px; }
+  /* quiz */
+  #quiz { justify-content: flex-start; padding-top: calc(24px + env(safe-area-inset-top)); }
+  #qNum { color: #ffe9a8; font-size: 16px; }
+  #qText { font-size: 24px; font-weight: bold; margin: 12px 0 14px; line-height: 1.3; max-width: 480px; min-height: 64px; }
+  #qBar { width: min(460px, 100%); height: 12px; background: #ffffff33; border-radius: 6px; overflow: hidden; }
+  #qFill { height: 100%; background: #f5c518; width: 100%; }
+  #qAns { display: grid; grid-template-columns: 1fr; gap: 10px; width: min(460px, 100%); margin: 16px 0 8px; }
+  #qAns button { margin: 0; min-width: 0; width: 100%; font-size: 19px; padding: 15px 12px; text-align: left; display: flex; gap: 10px; align-items: center; }
+  #qAns button .l { background: #0003; border-radius: 9px; width: 34px; height: 34px; flex: none; display: grid; place-items: center; }
+  #qAns button.c0 { background: #2e86de; box-shadow: 0 5px 0 #1b5a99; }
+  #qAns button.c1 { background: #e67e22; box-shadow: 0 5px 0 #a3530f; }
+  #qAns button.c2 { background: #8e44ad; box-shadow: 0 5px 0 #5e2a75; }
+  #qAns button.c3 { background: #16a085; box-shadow: 0 5px 0 #0c6b58; }
+  #qAns button.mine { outline: 5px solid #fff; }
+  #qAns button.dim { opacity: .35; }
+  #qAns button.good { background: #27ae60 !important; box-shadow: 0 5px 0 #17703c !important; opacity: 1; }
+  #qAns button.bad { background: #7f1d1d !important; box-shadow: none !important; }
+  #qFact { font-size: 17px; color: #ffe9a8; min-height: 48px; max-width: 460px; margin: 6px 0; }
+  #qWho { min-height: 70px; }
+  .mini { display: inline-block; width: 46px; height: 46px; border-radius: 50%; background: #fff; border: 3px solid var(--c); overflow: hidden; margin: 2px; vertical-align: middle; }
+  .mini svg { width: 100%; height: auto; }
+  /* classements */
+  .list { width: min(440px, 100%); }
+  .line { display: flex; align-items: center; gap: 10px; background: #ffffff1a; border-radius: 16px; padding: 6px 12px 6px 6px; margin: 8px 0; font-size: 20px; font-weight: bold; }
+  .line .rank { width: 30px; font-size: 24px; }
+  .line .name { flex: 1; text-align: left; }
+  .line .pts { font-size: 22px; }
+  .line .plus { font-size: 14px; color: #ffe9a8; font-weight: normal; }
+  .stars { font-size: 54px; letter-spacing: 6px; margin: 10px 0; }
+  .podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; margin: 14px 0; }
+  .podium .pl { width: 100px; text-align: center; font-weight: bold; }
+  .podium .blk { background: #fff; color: #b3202a; border-radius: 12px 12px 0 0; font-size: 30px; padding-top: 6px; }
+  .podium .av { width: 92px; height: 92px; border-radius: 50%; background: #fff; border: 4px solid var(--c); overflow: hidden; margin: 0 auto 4px; }
+  .podium .av svg { width: 100%; height: auto; }
+  #toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); background: #000c; padding: 18px 22px; border-radius: 16px; font-size: 18px; display: none; z-index: 10; max-width: 90%; }
+  .confetti { position: fixed; top: -20px; width: 10px; height: 16px; z-index: 5; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+</style>
+</head>
+<body>
+<canvas id="snowbg"></canvas>
+
+<div class="screen on" id="home">
+  <div style="font-size:64px">🎁🐴🎄</div>
+  <h1>Mission Cadeaux</h1>
+  <div class="msg" id="homeMsg"></div>
+  <button id="bCreate">Créer une partie</button>
+  <button class="green" id="bJoinShow">Rejoindre une partie</button>
+  <div id="joinBox" style="display:none;flex-direction:column;align-items:center">
+    <div class="hint">Tape le code affiché sur le téléphone de celui qui a créé la partie</div>
+    <input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" inputmode="text">
+    <button class="green" id="bJoin">Rejoindre</button>
+  </div>
+  <div class="err" id="homeErr"></div>
+</div>
+
+<div class="screen" id="pick">
+  <h2>Qui es-tu ?</h2>
+  <div class="grid" id="pickGrid"></div>
+  <div class="err" id="pickErr"></div>
+</div>
+
+<div class="screen" id="lobby">
+  <div class="hint">Code de la partie</div>
+  <div class="code" id="lobbyCode">----</div>
+  <button class="ghost" id="bShare">📲 Envoyer le lien aux autres</button>
+  <div class="row" id="lobbyPlayers"></div>
+  <div id="hostBox" style="display:flex;flex-direction:column;align-items:center">
+    <div class="seg"><button data-mode="versus">🏆 Chacun pour soi</button><button data-mode="coop">🤝 Coopératif</button></div>
+    <div class="hint" id="modeHint"></div>
+    <button class="green" id="bStart">C'est parti !</button>
+  </div>
+  <div id="guestBox" class="hint" style="font-size:18px"></div>
+</div>
+
+<div class="screen" id="intro">
+  <h1 id="introTitle"></h1>
+  <div id="introSub"></div>
+  <div id="introCount"></div>
+</div>
+
+<div class="screen" id="race">
+  <div id="hud">
+    <div id="timer">75</div>
+    <div id="teamBar"><div id="teamFill"></div><div id="teamTxt"></div></div>
+    <div id="scores"></div>
+  </div>
+  <canvas id="cv"></canvas>
+  <div id="joy"><div id="joyK"></div></div>
+  <div id="raceHelp">👆 Glisse ton doigt n'importe où pour te diriger</div>
+</div>
+
+<div class="screen" id="quiz">
+  <div id="qNum"></div>
+  <div id="qText"></div>
+  <div id="qBar"><div id="qFill"></div></div>
+  <div id="qAns"></div>
+  <div id="qFact"></div>
+  <div id="qWho"></div>
+</div>
+
+<div class="screen" id="stand"></div>
+<div class="screen" id="final"></div>
+<div id="toast"></div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
