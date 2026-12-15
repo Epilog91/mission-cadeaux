@@ -94,20 +94,30 @@ function champagne() {
   hg.gain.setValueAtTime(0.0001, t + 0.04); hg.gain.linearRampToValueAtTime(0.12, t + 0.12); hg.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
   h.connect(hf).connect(hg).connect(actx.destination); h.start(t + 0.04); h.stop(t + 1.3);
 }
+// vrais enregistrements (chargés au premier toucher) ; sinon on garde les sons de synthèse
+const samples = {};
+function loadSamples() {
+  if (!actx || loadSamples.done) return; loadSamples.done = true;
+  for (const n of ['hennissement', 'wouf']) fetch(`audio/${n}.mp3`).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, ko) => actx.decodeAudioData(b, ok, ko))).then((buf) => (samples[n] = buf)).catch(() => {});
+}
+function playSample(n, vol = 0.9) {
+  if (!actx || !samples[n]) return false;
+  const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = samples[n]; g.gain.value = vol; s.connect(g).connect(actx.destination); s.start(); return true;
+}
 const sfx = {
   pick: () => beep(880, 0.08, 'triangle'),
   gold: () => { beep(988, 0.1, 'triangle'); beep(1319, 0.15, 'triangle', 0.15, 0.08); },
   deliver: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.15, 'triangle', 0.12, i * 0.07)),
   hit: () => { beep(140, 0.3, 'sawtooth', 0.12); if (navigator.vibrate) navigator.vibrate(150); },
   champ: () => { champagne(); [523, 784, 1047, 1568, 2093].forEach((f, i) => beep(f, 0.12, 'triangle', 0.05, 0.3 + i * 0.05)); },
-  boost: (dog) => (dog ? bark : neigh)(),
+  boost: (dog) => { if (!playSample(dog ? 'wouf' : 'hennissement')) (dog ? bark : neigh)(); },
   tick: () => beep(660, 0.1, 'square', 0.06),
   go: () => beep(990, 0.35, 'square', 0.08),
   good: () => [659, 880].forEach((f, i) => beep(f, 0.18, 'triangle', 0.15, i * 0.1)),
   bad: () => beep(200, 0.3, 'sawtooth', 0.08),
   fanfare: () => [523, 659, 784, 659, 784, 1047].forEach((f, i) => beep(f, 0.22, 'triangle', 0.12, i * 0.13)),
 };
-document.addEventListener('pointerdown', audio, { passive: true });
+document.addEventListener('pointerdown', () => { audio(); loadSamples(); }, { passive: true });
 // musique du jeu (démarre au premier toucher, bouton pour couper, choix mémorisé)
 const music = $('music'); music.volume = 0.45;
 let musicOn = true; try { musicOn = localStorage.getItem('pinouille-music') !== 'off'; } catch (e) {}
