@@ -239,18 +239,39 @@ function giftSprite(c, gold) {
   return (giftSpr[key] = cv);
 }
 let sledSpr = null;
-function sledSprite() { // luge rouge vue de côté, tournée vers la droite
+function sledSprite() { // luge rouge avec un lutin maléfique dedans, vue de côté, tournée vers la droite
   if (sledSpr) return sledSpr;
-  const c = document.createElement('canvas'); c.width = 180; c.height = 90; const x = c.getContext('2d');
-  x.lineCap = 'round'; x.strokeStyle = '#c0392b'; x.globalAlpha = 0.55; x.lineWidth = 7;
-  [[22, 30, 0], [14, 50, 10]].forEach(([x0, y0, l]) => { x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 - 18 - l, y0); x.stroke(); });
+  const c = document.createElement('canvas'); c.width = 180; c.height = 150; const x = c.getContext('2d');
+  const Y = 62; // décalage vertical de la luge
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  x.strokeStyle = '#c0392b'; x.globalAlpha = 0.5; x.lineWidth = 7;
+  [[22, Y + 30, 0], [14, Y + 50, 10]].forEach(([x0, y0, l]) => { x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 - 18 - l, y0); x.stroke(); });
   x.globalAlpha = 1;
-  x.strokeStyle = '#8a6d1d'; x.lineWidth = 8; x.beginPath(); x.moveTo(30, 76); x.lineTo(145, 76); x.quadraticCurveTo(172, 76, 166, 50); x.stroke();
-  x.lineWidth = 7; x.beginPath(); x.moveTo(55, 62); x.lineTo(55, 76); x.moveTo(125, 62); x.lineTo(125, 76); x.stroke();
+  // lutin (derrière la caisse) : corps vert, bras levés, tête, bonnet pointu
+  x.strokeStyle = '#2b1d16'; x.lineWidth = 3;
+  x.fillStyle = '#2f4f2f'; x.beginPath(); x.ellipse(92, Y + 12, 22, 20, 0, 0, 7); x.fill(); x.stroke();
+  x.strokeStyle = '#2f4f2f'; x.lineWidth = 9;
+  x.beginPath(); x.moveTo(76, Y + 4); x.lineTo(62, Y - 18); x.moveTo(108, Y + 4); x.lineTo(122, Y - 18); x.stroke();
+  x.fillStyle = '#f2c9a8'; x.strokeStyle = '#2b1d16'; x.lineWidth = 2.5;
+  [[60, Y - 22], [124, Y - 22]].forEach(([hx, hy]) => { x.beginPath(); x.arc(hx, hy, 6, 0, 7); x.fill(); x.stroke(); });
+  x.beginPath(); x.arc(94, Y - 16, 17, 0, 7); x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(79, Y - 18); x.lineTo(72, Y - 26); x.lineTo(81, Y - 24); x.closePath(); x.fill(); x.stroke(); // oreille pointue
+  // visage de lutin maléfique : sourcils en V, yeux rouges, sourire plein de dents
+  x.fillStyle = '#ff2a2a'; x.beginPath(); x.ellipse(99, Y - 18, 3.2, 2.2, 0.3, 0, 7); x.ellipse(108, Y - 18, 3.2, 2.2, -0.3, 0, 7); x.fill();
+  x.fillStyle = '#2b1d16'; x.beginPath(); x.arc(99.5, Y - 18, 1.2, 0, 7); x.arc(108.5, Y - 18, 1.2, 0, 7); x.fill();
+  x.strokeStyle = '#2b1d16'; x.lineWidth = 3; x.beginPath(); x.moveTo(94, Y - 26); x.lineTo(102, Y - 21); x.moveTo(113, Y - 26); x.lineTo(105, Y - 21); x.stroke();
+  x.fillStyle = '#5a1010'; x.beginPath(); x.moveTo(95, Y - 10); x.quadraticCurveTo(104, Y - 2, 112, Y - 12); x.quadraticCurveTo(104, Y - 8, 95, Y - 10); x.fill();
+  x.strokeStyle = '#fff'; x.lineWidth = 1.6; x.beginPath(); for (let i = 0; i < 4; i++) { const tx = 98 + i * 3.6; x.moveTo(tx, Y - 9.5 + (i === 0 || i === 3 ? -0.5 : 0)); x.lineTo(tx + 1.6, Y - 6.5); } x.stroke();
+  x.fillStyle = '#4a2370'; x.strokeStyle = '#2a103f'; x.lineWidth = 2.5;
+  x.beginPath(); x.moveTo(76, Y - 26); x.quadraticCurveTo(80, Y - 50, 54, Y - 58); x.quadraticCurveTo(88, Y - 52, 112, Y - 28); x.closePath(); x.fill(); x.stroke();
+  x.fillStyle = '#d62828'; x.fillRect(76, Y - 31, 37, 7);
+  x.fillStyle = '#f5c518'; x.beginPath(); x.arc(54, Y - 58, 5, 0, 7); x.fill();
+  // patins + caisse rouge
+  x.strokeStyle = '#8a6d1d'; x.lineWidth = 8; x.beginPath(); x.moveTo(30, Y + 76); x.lineTo(145, Y + 76); x.quadraticCurveTo(172, Y + 76, 166, Y + 50); x.stroke();
+  x.lineWidth = 7; x.beginPath(); x.moveTo(55, Y + 62); x.lineTo(55, Y + 76); x.moveTo(125, Y + 62); x.lineTo(125, Y + 76); x.stroke();
   x.fillStyle = '#d62828'; x.strokeStyle = '#6e1a14'; x.lineWidth = 5;
-  x.beginPath(); x.moveTo(30, 22); x.lineTo(160, 22); x.lineTo(150, 64); x.lineTo(40, 64); x.closePath(); x.fill(); x.stroke();
-  x.fillStyle = '#f5c518'; x.fillRect(42, 38, 104, 6);
-  x.fillStyle = '#fff'; x.font = 'bold 26px Arial'; x.textAlign = 'center'; x.fillText('!!!', 95, 34 + 26);
+  x.beginPath(); x.moveTo(30, Y + 22); x.lineTo(160, Y + 22); x.lineTo(150, Y + 64); x.lineTo(40, Y + 64); x.closePath(); x.fill(); x.stroke();
+  x.fillStyle = '#f5c518'; x.fillRect(42, Y + 38, 104, 6);
   return (sledSpr = c);
 }
 let canSpr = null;
@@ -371,7 +392,7 @@ function draw(t) {
     if (prev && prev.b.length === cur.b.length) { bx = prev.b[i][0] + (bx - prev.b[i][0]) * a; }
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(bx, by + 30, 70, 11, 0, 0, 7); ctx.fill();
     ctx.save(); ctx.translate(bx, by); if (dir < 0) ctx.scale(-1, 1);
-    ctx.drawImage(sledSprite(), -90, -50, 180, 90);
+    ctx.drawImage(sledSprite(), -90, -112, 180, 150);
     ctx.restore();
   });
   // joueurs (triés par y pour la profondeur)
