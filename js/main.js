@@ -98,7 +98,7 @@ function champagne() {
 const samples = {};
 function loadSamples() {
   if (!actx || loadSamples.done) return; loadSamples.done = true;
-  for (const n of ['hennissement', 'wouf']) fetch(`audio/${n}.mp3`).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, ko) => actx.decodeAudioData(b, ok, ko))).then((buf) => (samples[n] = buf)).catch(() => {});
+  for (const n of ['hennissement', 'wouf', 'champagne']) fetch(`audio/${n}.mp3`).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, ko) => actx.decodeAudioData(b, ok, ko))).then((buf) => (samples[n] = buf)).catch(() => {});
 }
 function playSample(n, vol = 0.9) {
   if (!actx || !samples[n]) return false;
@@ -114,7 +114,7 @@ const sfx = {
   gold: () => { beep(988, 0.1, 'triangle'); beep(1319, 0.15, 'triangle', 0.15, 0.08); },
   deliver: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.15, 'triangle', 0.12, i * 0.07)),
   hit: () => { beep(140, 0.3, 'sawtooth', 0.12); if (navigator.vibrate) navigator.vibrate(150); },
-  champ: () => { champagne(); [523, 784, 1047, 1568, 2093].forEach((f, i) => beep(f, 0.12, 'triangle', 0.05, 0.3 + i * 0.05)); },
+  champ: () => { if (!playSample('champagne', 1)) champagne(); [523, 784, 1047, 1568, 2093].forEach((f, i) => beep(f, 0.12, 'triangle', 0.04, 0.3 + i * 0.05)); },
   boost: (dog) => { if (!playSample(dog ? 'wouf' : 'hennissement')) (dog ? bark : neigh)(); },
   trap: () => { champagneLess(); [600, 450, 300, 180].forEach((f, i) => beep(f, 0.12, 'square', 0.07, 0.08 + i * 0.09)); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); },
   tick: () => beep(660, 0.1, 'square', 0.06),
