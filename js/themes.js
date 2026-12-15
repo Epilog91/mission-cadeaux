@@ -192,7 +192,14 @@ function veretz(x) {
   x.fillStyle = '#ffd46b'; x.beginPath(); x.arc(291, 60, 6, Math.PI, 0); x.fill(); x.fillRect(285, 60, 12, 10);
   maison(195, 70, 44, 26); maison(384, 60, 40, 22); maison(452, 66, 46, 26); maison(526, 60, 38, 22);
   guirlande(x, 0, 96, 300, 96, 22, r); guirlande(x, 300, 96, 640, 96, 22, r);
-  x.font = 'bold 20px Georgia, serif'; x.textAlign = 'center'; x.fillStyle = '#7a1f2b'; x.fillText('✦ VÉRETZ ✦', 320, 124);
+  // panneau d'entrée de ville (blanc à bord rouge, comme en France)
+  const px = 118, py = 150;
+  x.fillStyle = '#8a8f96'; x.fillRect(px - 44, py + 10, 6, 36); x.fillRect(px + 38, py + 10, 6, 36);
+  x.fillStyle = 'rgba(0,0,0,.15)'; x.beginPath(); x.ellipse(px, py + 48, 60, 7, 0, 0, 7); x.fill();
+  x.fillStyle = '#c8102e'; x.beginPath(); x.roundRect(px - 68, py - 26, 136, 52, 7); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(px - 62, py - 20, 124, 40, 4); x.fill();
+  x.fillStyle = '#111'; x.font = 'bold 26px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('VÉRETZ', px, py + 1); x.textBaseline = 'alphabetic';
+  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(px - 70, py - 30, 140, 7, 3); x.fill(); // neige sur le panneau
   // vignes de Touraine sous la neige (en bas à gauche)
   for (let row = 0; row < 4; row++) {
     x.strokeStyle = '#7a5a3a'; x.lineWidth = 2; x.beginPath(); x.moveTo(20, 930 + row * 22); x.lineTo(170, 915 + row * 22); x.stroke();
