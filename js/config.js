@@ -2,11 +2,11 @@
 export const GAME_TITLE = 'Pinouille Cadeaux Run';
 export const MESSAGE = 'Joyeux Noël Enelia, Mila, Irina et Aidan ! 🎄<br>Bisous, Tonton Brice';
 const FAST = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fast'); // mode test rapide
-export const RACE_SECONDS = FAST ? 12 : 75;        // durée d'une manche de course
+export const RACE_SECONDS = FAST ? 12 : 30;        // durée d'une manche de course
 export const ROUNDS = FAST ? 2 : 3;               // nombre de manches de course
 export const QUIZ_QUESTIONS = FAST ? 2 : 4;       // questions entre deux manches
 export const QUIZ_SECONDS = FAST ? 5 : 15;        // temps pour répondre
-export const COOP_TARGET_PER_PLAYER = 30; // objectif de points par joueur et par manche en coop
+export const COOP_TARGET_PER_PLAYER = 12; // objectif de points par joueur et par manche en coop
 export const BOOST_MULT = 1.7;        // vitesse avec une canette BOOST
 export const BOOST_SECONDS = 5;       // durée du boost
 export const COOP_BONUS_SECONDS = 3;   // secondes gagnées par bonne réponse en coop

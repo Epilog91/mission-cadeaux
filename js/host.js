@@ -139,7 +139,7 @@ export class Host {
       ps.forEach((p, i) => { const a = Math.PI / 4 + (i / ps.length) * Math.PI * 2; p.x = SLEIGH.x + Math.cos(a) * 210; p.y = SLEIGH.y + Math.sin(a) * 360; p.carry = []; p.stun = 0; p.inv = 0; p.round = 0; p.face = p.x < W / 2 ? 1 : -1; p.ix = p.iy = 0; p.tx = null; });
       this.gifts = []; this.balls = []; this.cans = []; this.gid = 0;
       ps.forEach((p) => { p.boost = 0; });
-      let left = dur, ballT = 2.5, canT = 4, tick = 0, events = [];
+      let left = dur, ballT = 2.5, canT = 3, tick = 0, events = [];
       // vitesse : niveau de base x1, canette BOOST x1.7 pendant 5 s ; Akino x2 en début de manche puis x0.5 à partir de la moitié
       const speedMult = (p) => (p.kid === 'akino' ? (left > dur / 2 ? 2 : 0.5) : 1) * (p.boost > 0 ? C.BOOST_MULT : 1);
       const nGifts = () => 4 + 2 * Math.max(1, this.connected().length);
@@ -185,7 +185,7 @@ export class Host {
         // canettes BOOST
         canT -= DT;
         if (canT <= 0) {
-          canT = rnd(6, 10);
+          canT = rnd(4, 7);
           if (this.cans.length < 2) { let x, y; do { x = rnd(60, W - 60); y = rnd(110, H - 80); } while (Math.hypot(x - SLEIGH.x, y - SLEIGH.y) < 170); this.cans.push({ id: ++this.gid, x, y, z: 1 }); }
         }
         for (const c of this.cans) if (c.z > 0) c.z = Math.max(0, c.z - DT / 0.9);
