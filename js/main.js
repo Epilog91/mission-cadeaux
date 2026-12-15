@@ -104,6 +104,11 @@ function playSample(n, vol = 0.9) {
   if (!actx || !samples[n]) return false;
   const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = samples[n]; g.gain.value = vol; s.connect(g).connect(actx.destination); s.start(); return true;
 }
+function champagneLess() { // petit « pof » de cadeau qui explose
+  if (!actx) return; const t = actx.currentTime, n = noiseSrc(), f = actx.createBiquadFilter(), g = actx.createGain();
+  f.type = 'lowpass'; f.frequency.value = 1200; g.gain.setValueAtTime(0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+  n.connect(f).connect(g).connect(actx.destination); n.start(t); n.stop(t + 0.2);
+}
 const sfx = {
   pick: () => beep(880, 0.08, 'triangle'),
   gold: () => { beep(988, 0.1, 'triangle'); beep(1319, 0.15, 'triangle', 0.15, 0.08); },
@@ -111,6 +116,7 @@ const sfx = {
   hit: () => { beep(140, 0.3, 'sawtooth', 0.12); if (navigator.vibrate) navigator.vibrate(150); },
   champ: () => { champagne(); [523, 784, 1047, 1568, 2093].forEach((f, i) => beep(f, 0.12, 'triangle', 0.05, 0.3 + i * 0.05)); },
   boost: (dog) => { if (!playSample(dog ? 'wouf' : 'hennissement')) (dog ? bark : neigh)(); },
+  trap: () => { champagneLess(); [600, 450, 300, 180].forEach((f, i) => beep(f, 0.12, 'square', 0.07, 0.08 + i * 0.09)); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); },
   tick: () => beep(660, 0.1, 'square', 0.06),
   go: () => beep(990, 0.35, 'square', 0.08),
   good: () => [659, 880].forEach((f, i) => beep(f, 0.18, 'triangle', 0.15, i * 0.1)),
@@ -398,7 +404,7 @@ let race = null, raceDone = false, raf = 0;
 const cv = $('cv'), ctx = cv.getContext('2d');
 async function startRace(m) {
   await buildSprites(); buildBg(m.theme);
-  race = { m, prev: null, cur: null, curAt: 0, pops: [], flakes: Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 2 + Math.random() * 3 })), bob: {}, lastPos: {}, team: 0 };
+  race = { m, prev: null, cur: null, curAt: 0, pops: [], bubbles: {}, parts: [], flakes: Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 2 + Math.random() * 3 })), bob: {}, lastPos: {}, team: 0 };
   raceDone = false;
   $('teamBar').style.display = m.mode === 'coop' ? 'block' : 'none';
   $('scores').style.display = m.mode === 'coop' ? 'none' : 'flex';
@@ -406,6 +412,19 @@ async function startRace(m) {
   show('race'); resize();
   cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
 }
+const EMOS = ['😂', '👋', '😡', '❤️', '🎉', '😱'];
+function burst(x, y) {
+  const cs = ['#e63946', '#f5c518', '#3a86ff', '#2ecc71', '#ff7bd1', '#fff'];
+  for (let i = 0; i < 36; i++) { const a = Math.random() * 6.28, v = 250 + Math.random() * 450; race.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 350, c: cs[i % 6], t: 0, r: Math.random() * 6 }); }
+}
+// barre de réactions
+$('emoBar').innerHTML = EMOS.map((e, i) => `<button data-e="${i}">${e}</button>`).join('');
+let emoLast = 0;
+$('emoBar').addEventListener('pointerdown', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return; ev.preventDefault();
+  if (Date.now() - emoLast < 1200) return; emoLast = Date.now();
+  send({ t: 'emo', e: +b.dataset.e }); b.classList.add('pop'); setTimeout(() => b.classList.remove('pop'), 250);
+});
 function stopRace() { cancelAnimationFrame(raf); raf = 0; dragging = false; target = null; }
 function resize() { const d = Math.min(2, devicePixelRatio || 1); cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; }
 addEventListener('resize', () => { if (currentScreen === 'race') resize(); });
@@ -420,6 +439,8 @@ function raceState(m) {
     if (ev === 'deliver') { if (mine || race.m.mode === 'coop') sfx.deliver(); race.pops.push({ x: SLEIGH.x, y: SLEIGH.y - 60, t: 0, txt: `+${v}`, c: col(kid) }); }
     if (ev === 'champ') { sfx.champ(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 130, t: 0, txt: 'SUPER BOOST 🍾', c: '#c9a227' }); }
     if (ev === 'boost') { if (mine) sfx.boost(kid === 'akino'); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'BOOST ⚡', c: '#2e5bd8' }); }
+    if (ev === 'trap') { if (mine) sfx.trap(); const p = m.p.find((q) => q[0] === kid); if (p) { race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'Piégé ! 💥', c: '#8e44ad' }); burst(p[1], p[2] - 40); } }
+    if (ev === 'emo') { race.bubbles[kid] = { e: EMOS[v] || '🙂', t: performance.now() }; if (!mine) sfx.pick(); }
     if (ev === 'hit') { if (mine) sfx.hit(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'Boum ! 🛷', c: '#c0392b' }); }
   }
   const dog = m.p.find((q) => q[0] === 'akino');
@@ -448,8 +469,15 @@ function draw(t) {
   const a = Math.min(1, (performance.now() - race.curAt) / 66);
   const cur = race.cur, prev = race.prev;
   // cadeaux
-  for (const [, gx, gy, gold, c, z] of cur.g) {
+  for (const [gid, gx, gy, gold, c, z, trap] of cur.g) {
     const sp = giftSprite(c, gold);
+    if (trap && z <= 0) { // cadeau piégé : il tremble !
+      ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(gx, gy + 24, 32, 10, 0, 0, 7); ctx.fill();
+      const ph = t / 35 + gid, jig = Math.sin(t / 900 + gid) > -0.3 ? 1 : 0.25;
+      ctx.save(); ctx.translate(gx + Math.sin(ph * 1.7) * 3 * jig, gy - 4 + Math.abs(Math.sin(ph)) * -4 * jig); ctx.rotate(Math.sin(ph) * 0.2 * jig);
+      ctx.drawImage(sp, -36, -36, 72, 72); ctx.restore();
+      continue;
+    }
     if (z > 0) { // ombre qui grossit + cadeau qui tombe
       const k = 1 - z / 100;
       ctx.fillStyle = `rgba(0,0,0,${0.08 + 0.15 * k})`; ctx.beginPath(); ctx.ellipse(gx, gy + 22, 12 + 20 * k, 5 + 6 * k, 0, 0, 7); ctx.fill();
@@ -514,10 +542,23 @@ function draw(t) {
     const label = me ? `${name(p.kid)} (toi)` : name(p.kid), lw = ctx.measureText(label).width + 20;
     ctx.fillStyle = col(p.kid); roundRect(p.x - lw / 2, p.y + 70, lw, 34, 17); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(label, p.x, p.y + 96);
+    const bu = race.bubbles[p.kid];
+    if (bu && performance.now() - bu.t < 2200) { // bulle de réaction
+      const age = (performance.now() - bu.t) / 2200, sc = Math.min(1, age * 8), by = p.y - 205 - bob - age * 20;
+      ctx.globalAlpha = age > 0.8 ? (1 - age) * 5 : 1;
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = col(p.kid); ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(p.x + 40, by, 38 * sc, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p.x + 22, by + 30 * sc); ctx.lineTo(p.x + 12, by + 52 * sc); ctx.lineTo(p.x + 40, by + 36 * sc); ctx.fill();
+      ctx.font = `${Math.round(44 * sc)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(bu.e, p.x + 40, by + 2); ctx.textBaseline = 'alphabetic';
+      ctx.globalAlpha = 1;
+    }
     if (me) { ctx.fillStyle = col(p.kid); ctx.beginPath(); ctx.moveTo(p.x - 14, p.y - 150 - bob); ctx.lineTo(p.x + 14, p.y - 150 - bob); ctx.lineTo(p.x, p.y - 130 - bob); ctx.fill(); }
   }
   // repère du doigt
   if (target && dragging) { ctx.strokeStyle = col(myKid) || '#fff'; ctx.lineWidth = 5; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(target[0], target[1], 26 + Math.sin(t / 120) * 4, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+  // confettis des cadeaux piégés
+  for (const q of race.parts) { q.x += q.vx / 60; q.y += q.vy / 60; q.vy += 900 / 60; q.t += 1 / 60; ctx.globalAlpha = Math.max(0, 1 - q.t / 1.1); ctx.fillStyle = q.c; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.t * 8 + q.r); ctx.fillRect(-7, -4, 14, 8); ctx.restore(); }
+  ctx.globalAlpha = 1; race.parts = race.parts.filter((q) => q.t < 1.1);
   // textes flottants
   ctx.font = 'bold 40px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';
   for (const pp of race.pops) { pp.t += 1 / 60; ctx.globalAlpha = Math.max(0, 1 - pp.t); ctx.fillStyle = pp.c; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.strokeText(pp.txt, pp.x, pp.y - pp.t * 80); ctx.fillText(pp.txt, pp.x, pp.y - pp.t * 80); }
@@ -632,6 +673,9 @@ function showFinal(m) {
       <div class="podium">${order.map((i) => `<div class="pl" style="--c:${col(top[i].kid)}"><div class="av">${av(top[i].kid)}</div>${name(top[i].kid)}<br>${top[i].total} pts<div class="blk" style="height:${hgt[i]}px">${i + 1}</div></div>`).join('')}</div>
       <div class="list">${m.scores.slice(3).map((s, i) => `<div class="line"><span class="rank">${i + 4}</span>${mini(s.kid)}<span class="name">${name(s.kid)}</span><span class="pts">${s.total}</span></div>`).join('')}</div>
       <div class="hint">Course + quiz additionnés</div>`;
+  }
+  if (m.trophies && m.trophies.length) {
+    h += `<h2 style="margin:18px 0 6px">🏅 Les trophées</h2><div class="trophies">${m.trophies.map((tr, i) => `<div class="tro" style="animation-delay:${0.3 + i * 0.25}s"><span class="te">${tr.emoji}</span><div class="tt"><b>${tr.title}</b><br>${tr.kids.map((k) => `${mini(k)} ${name(k)}`).join(' & ')}<div class="td">${tr.desc}</div></div></div>`).join('')}</div>`;
   }
   h += role === 'host' ? `<button class="green" id="bAgain">Rejouer 🔁</button>` : `<div class="hint" style="margin-top:16px">⏳ ${'L\'hôte'} peut relancer une partie</div>`;
   $('final').innerHTML = h; show('final');

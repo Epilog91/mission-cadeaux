@@ -10,6 +10,9 @@ export const COOP_TARGET_PER_PLAYER = 12; // objectif de points par joueur et pa
 export const BOOST_MULT = 1.7;        // vitesse avec une canette BOOST
 export const BOOST_SECONDS = 5;
 export const CHAMP_MULT = 2.6;        // super boost de la bouteille de champagne (2 par manche)
+// cadeaux piégés : ils tremblent, et font perdre 1 s à celui qui les ramasse
+export const TRAP_CHANCE = 0.13;
+export const TRAP_STUN = 1;
 export const CHAMP_SECONDS = 6;       // durée du boost
 export const COOP_BONUS_SECONDS = 3;   // secondes gagnées par bonne réponse en coop
 

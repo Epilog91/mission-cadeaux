@@ -2,6 +2,8 @@
 import * as C from './config.js';
 import { KID_IDS } from './avatars.js';
 
+const newStats = () => ({ gifts: 0, pts: 0, hits: 0, cans: 0, champ: 0, good: 0, first: 0, traps: 0, emo: 0 });
+const pl = (n, w, ws = w + 's') => `${n} ${n > 1 ? ws : w}`;
 const THEME_IDS = ['classique', 'japon', 'montagne', 'veretz'];
 export const W = 640, H = 1100;
 export const SLEIGH = { x: 320, y: 560, r: 105 };
@@ -69,6 +71,9 @@ export class Host {
       case 'to': // suivre le doigt : aller vers ce point du terrain
         if (me && Number.isFinite(+msg.x) && Number.isFinite(+msg.y)) { me.tx = Math.max(85, Math.min(W - 85, +msg.x)); me.ty = Math.max(110, Math.min(H - 100, +msg.y)); }
         break;
+      case 'emo': // petite réaction pendant la course (1 toutes les 1,2 s max)
+        if (me && this.racing && Date.now() - me.emoAt > 1200) { const e = msg.e | 0; if (e < 0 || e > 5) return; me.emoAt = Date.now(); me.st.emo++; this.emos.push(['emo', me.kid, e]); }
+        break;
       case 'ans':
         if (me && this.quiz && msg.n === this.quiz.n && !(me.kid in this.quiz.answers)) {
           const i = msg.i | 0; if (i < 0 || i > 3) return;
@@ -87,7 +92,7 @@ export class Host {
     if (this.quiz && this.connected().every((p) => p.kid in this.quiz.answers)) this.quiz.done();
   }
   newPlayer(kid, connId) {
-    return { kid, connId, connected: true, ix: 0, iy: 0, x: 0, y: 0, face: 1, carry: [], stun: 0, inv: 0, race: 0, quiz: 0, round: 0 };
+    return { kid, connId, connected: true, ix: 0, iy: 0, x: 0, y: 0, face: 1, carry: [], stun: 0, inv: 0, race: 0, quiz: 0, round: 0, st: newStats(), emoAt: 0 };
   }
   reset() {
     for (const p of this.players.values()) { p.race = p.quiz = 0; }
@@ -99,6 +104,7 @@ export class Host {
   // ----- déroulement d'une partie -----
   async run() {
     this.phase = 'playing'; this.stars = []; this.bonus = 0;
+    for (const p of this.players.values()) p.st = newStats();
     this.sendLobby();
     for (let r = 1; r <= C.ROUNDS; r++) {
       const dur = C.RACE_SECONDS + (this.mode === 'coop' ? this.bonus : 0);
@@ -107,7 +113,7 @@ export class Host {
         sub: (this.mode === 'coop'
           ? `Ensemble, livrez ${target} points de cadeaux au traîneau !` + (this.bonus ? `<br>⏱️ +${this.bonus} s gagnées au quiz !` : '')
           : 'Ramasse un max de cadeaux et rapporte-les au traîneau !<br>Attention aux luges folles 🛷')
-          + '<br>⚡ Attrape les canettes BOOST pour aller plus vite !<br>🍾 2 bouteilles de champagne par manche = SUPER BOOST !'
+          + '<br>🎁 Méfie-toi des cadeaux qui tremblent : ils sont piégés !' + '<br>⚡ Attrape les canettes BOOST pour aller plus vite !<br>🍾 2 bouteilles de champagne par manche = SUPER BOOST !'
           + (this.players.has('akino') ? '<br>🐶 Akino démarre à fond… mais s\'épuise à mi-manche !' : ''),
         ms: 4500, countdown: true }, true);
       await sleep(4500);
@@ -131,7 +137,29 @@ export class Host {
     return { t: 'standings', mode: this.mode, round: r, rounds: C.ROUNDS, scores: this.scoreList(), team, target, stars, ms: 6000 };
   }
   finalMsg() {
-    return { t: 'final', mode: this.mode, scores: this.scoreList(), stars: this.stars, maxStars: 3 * C.ROUNDS };
+    return { t: 'final', mode: this.mode, scores: this.scoreList(), stars: this.stars, maxStars: 3 * C.ROUNDS, trophies: this.trophies() };
+  }
+  // trophées rigolos de fin de partie (un par catégorie, seulement si quelqu'un l'a mérité)
+  trophies() {
+    const ps = [...this.players.values()].filter((p) => p.st);
+    const T = [
+      ['gifts', '🛷', 'Roi du traîneau', (n) => pl(n, 'cadeau livré', 'cadeaux livrés')],
+      ['hits', '💥', 'Aimant à luges', (n) => `percuté ${n} fois par le lutin`],
+      ['good', '🧠', 'Cerveau de Noël', (n) => pl(n, 'bonne réponse', 'bonnes réponses') + ' au quiz'],
+      ['first', '⚡', 'Buzzer le plus rapide', (n) => `${n} fois le plus rapide au quiz`],
+      ['champ', '🍾', 'Pilote de champagne', (n) => `${n} bouteille${n > 1 ? 's' : ''} attrapée${n > 1 ? 's' : ''}`],
+      ['cans', '🥫', 'Accro au BOOST', (n) => pl(n, 'canette avalée', 'canettes avalées')],
+      ['traps', '🎁', 'Démineur raté', (n) => `${n} cadeau${n > 1 ? 'x' : ''} piégé${n > 1 ? 's' : ''} ouvert${n > 1 ? 's' : ''}`],
+      ['emo', '😂', 'Pipelette du Pôle Nord', (n) => pl(n, 'réaction envoyée', 'réactions envoyées')],
+    ];
+    const out = [];
+    for (const [k, emoji, title, desc] of T) {
+      const max = Math.max(0, ...ps.map((p) => p.st[k]));
+      if (max <= 0) continue;
+      const win = ps.filter((p) => p.st[k] === max);
+      out.push({ emoji, title, kids: win.map((p) => p.kid), desc: desc(max) });
+    }
+    return out;
   }
 
   // ----- course -----
@@ -150,7 +178,8 @@ export class Host {
       const nGifts = () => 4 + 2 * Math.max(1, this.connected().length);
       const spawnGift = (x, y) => {
         if (x === undefined) { do { x = rnd(50, W - 50); y = rnd(90, H - 60); } while (Math.hypot(x - SLEIGH.x, y - SLEIGH.y) < 170); }
-        this.gifts.push({ id: ++this.gid, x, y, z: 1, gold: Math.random() < 0.12, c: (Math.random() * 3) | 0 });
+        const gold = Math.random() < 0.12;
+        this.gifts.push({ id: ++this.gid, x, y, z: 1, gold, trap: !gold && Math.random() < C.TRAP_CHANCE, c: (Math.random() * 3) | 0 });
       };
       for (let i = 0; i < nGifts(); i++) spawnGift();
       // fond d'écran : un décor différent à chaque manche (ordre au hasard)
@@ -159,6 +188,7 @@ export class Host {
       const theme = THEME_IDS.includes(forced) ? forced : this.themeOrder[(round - 1) % this.themeOrder.length];
       this.toAll({ t: 'raceStart', round, rounds: C.ROUNDS, dur, mode: this.mode, target, W, H, theme }, true);
       const DT = 1 / 30;
+      this.racing = true; this.emos = [];
       const iv = setInterval(() => {
         left -= DT; tick++;
         // joueurs
@@ -180,14 +210,16 @@ export class Host {
             for (let i = this.gifts.length - 1; i >= 0; i--) {
               const g = this.gifts[i];
               if (g.z <= 0 && Math.hypot(g.x - p.x, g.y - p.y) < 60 && p.carry.length < MAX_CARRY) {
-                p.carry.push(g.gold ? 3 : 1); this.gifts.splice(i, 1); events.push(['pick', p.kid, g.gold ? 1 : 0]);
+                this.gifts.splice(i, 1);
+                if (g.trap) { p.stun = C.TRAP_STUN; p.st.traps++; events.push(['trap', p.kid]); break; } // cadeau piégé : il explose !
+                p.carry.push(g.gold ? 3 : 1); events.push(['pick', p.kid, g.gold ? 1 : 0]);
               }
             }
           }
           // livrer
           if (p.carry.length && Math.hypot(p.x - SLEIGH.x, p.y - SLEIGH.y) < SLEIGH.r) {
             const v = p.carry.reduce((a, b) => a + b, 0);
-            p.race += v; p.round += v; p.carry = []; events.push(['deliver', p.kid, v]);
+            p.race += v; p.round += v; p.st.gifts += p.carry.length; p.st.pts += v; p.carry = []; events.push(['deliver', p.kid, v]);
           }
         }
         for (const g of this.gifts) if (g.z > 0) g.z = Math.max(0, g.z - DT / 0.9);
@@ -203,7 +235,7 @@ export class Host {
           if (p.stun > 0) continue;
           for (let i = this.cans.length - 1; i >= 0; i--) {
             const c = this.cans[i];
-            if (c.z <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < 60) { p.boost = c.ch ? C.CHAMP_SECONDS : C.BOOST_SECONDS; p.boostMult = c.ch ? C.CHAMP_MULT : C.BOOST_MULT; this.cans.splice(i, 1); events.push([c.ch ? 'champ' : 'boost', p.kid]); }
+            if (c.z <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < 60) { p.boost = c.ch ? C.CHAMP_SECONDS : C.BOOST_SECONDS; p.boostMult = c.ch ? C.CHAMP_MULT : C.BOOST_MULT; this.cans.splice(i, 1); p.st[c.ch ? 'champ' : 'cans']++; events.push([c.ch ? 'champ' : 'boost', p.kid]); }
           }
         }
         // luges folles
@@ -218,8 +250,8 @@ export class Host {
           b.x += b.vx * DT;
           for (const p of ps) {
             if (p.inv <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < BALL_R + PR) {
-              p.stun = 1.1; p.inv = 2.4; b.hit = true; events.push(['hit', p.kid]);
-              for (const v of p.carry) { const a = Math.random() * 6.28; spawnGift(Math.max(40, Math.min(W - 40, p.x + Math.cos(a) * 90)), Math.max(40, Math.min(H - 40, p.y + Math.sin(a) * 90))); const dg = this.gifts[this.gifts.length - 1]; dg.gold = v === 3; dg.z = 0; }
+              p.stun = 1.1; p.inv = 2.4; b.hit = true; p.st.hits++; events.push(['hit', p.kid]);
+              for (const v of p.carry) { const a = Math.random() * 6.28; spawnGift(Math.max(40, Math.min(W - 40, p.x + Math.cos(a) * 90)), Math.max(40, Math.min(H - 40, p.y + Math.sin(a) * 90))); const dg = this.gifts[this.gifts.length - 1]; dg.gold = v === 3; dg.trap = false; dg.z = 0; }
               p.carry = [];
             }
           }
@@ -231,12 +263,12 @@ export class Host {
           this.toAll({ t: 's', tl: Math.max(0, left),
             p: ps.map((p) => [p.kid, Math.round(p.x), Math.round(p.y), p.face, p.carry.length, p.carry.includes(3) ? 1 : 0, p.stun > 0 ? 1 : p.inv > 0 ? 2 : 0, p.round, p.connected ? 1 : 0, p.boost > 0 ? (p.boostMult > C.BOOST_MULT ? 2 : 1) : 0, p.kid === 'akino' ? (left > dur / 2 ? 2 : 0.5) : 1]),
             c: this.cans.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.z * 100), c.ch ? 1 : 0]),
-            g: this.gifts.map((g) => [g.id, Math.round(g.x), Math.round(g.y), g.gold ? 1 : 0, g.c, Math.round(g.z * 100)]),
+            g: this.gifts.map((g) => [g.id, Math.round(g.x), Math.round(g.y), g.gold ? 1 : 0, g.c, Math.round(g.z * 100), g.trap ? 1 : 0]),
             b: this.balls.map((b) => [Math.round(b.x), Math.round(b.y), b.vx > 0 ? 1 : -1]),
-            e: events });
-          events = [];
+            e: events.concat(this.emos) });
+          events = []; this.emos = [];
         }
-        if (left <= 0) { clearInterval(iv); this.toAll({ t: 'raceEnd' }); resolve(); }
+        if (left <= 0) { clearInterval(iv); this.racing = false; this.toAll({ t: 'raceEnd' }); resolve(); }
       }, 1000 / 30);
     });
   }
@@ -267,6 +299,7 @@ export class Host {
       const good = Object.entries(ans).filter(([, v]) => v.i === correct).sort((a, b) => a[1].at - b[1].at).map(([k]) => k);
       for (const k of good) {
         const p = this.players.get(k); if (!p) continue;
+        p.st.good++; if (k === good[0]) p.st.first++;
         if (this.mode === 'coop') this.bonus += C.COOP_BONUS_SECONDS; else p.quiz += 5 + (k === good[0] ? 3 : 0);
       }
       this.toAll({ t: 'quizReveal', n: id, c: correct, f: Q.f, good, first: good[0] || null,
