@@ -238,6 +238,21 @@ function giftSprite(c, gold) {
   x.beginPath(); x.ellipse(30, 16, 10, 7, -0.5, 0, 7); x.ellipse(50, 16, 10, 7, 0.5, 0, 7); x.fill(); x.stroke();
   return (giftSpr[key] = cv);
 }
+let sledSpr = null;
+function sledSprite() { // luge rouge vue de côté, tournée vers la droite
+  if (sledSpr) return sledSpr;
+  const c = document.createElement('canvas'); c.width = 180; c.height = 90; const x = c.getContext('2d');
+  x.lineCap = 'round'; x.strokeStyle = '#c0392b'; x.globalAlpha = 0.55; x.lineWidth = 7;
+  [[22, 30, 0], [14, 50, 10]].forEach(([x0, y0, l]) => { x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 - 18 - l, y0); x.stroke(); });
+  x.globalAlpha = 1;
+  x.strokeStyle = '#8a6d1d'; x.lineWidth = 8; x.beginPath(); x.moveTo(30, 76); x.lineTo(145, 76); x.quadraticCurveTo(172, 76, 166, 50); x.stroke();
+  x.lineWidth = 7; x.beginPath(); x.moveTo(55, 62); x.lineTo(55, 76); x.moveTo(125, 62); x.lineTo(125, 76); x.stroke();
+  x.fillStyle = '#d62828'; x.strokeStyle = '#6e1a14'; x.lineWidth = 5;
+  x.beginPath(); x.moveTo(30, 22); x.lineTo(160, 22); x.lineTo(150, 64); x.lineTo(40, 64); x.closePath(); x.fill(); x.stroke();
+  x.fillStyle = '#f5c518'; x.fillRect(42, 38, 104, 6);
+  x.fillStyle = '#fff'; x.font = 'bold 26px Arial'; x.textAlign = 'center'; x.fillText('!!!', 95, 34 + 26);
+  return (sledSpr = c);
+}
 let canSpr = null;
 function canSprite() {
   if (canSpr) return canSpr;
@@ -305,7 +320,7 @@ function raceState(m) {
     if (ev === 'pick' && mine) (v ? sfx.gold : sfx.pick)();
     if (ev === 'deliver') { if (mine || race.m.mode === 'coop') sfx.deliver(); race.pops.push({ x: SLEIGH.x, y: SLEIGH.y - 60, t: 0, txt: `+${v}`, c: col(kid) }); }
     if (ev === 'boost') { if (mine) sfx.boost(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'BOOST ⚡', c: '#2e5bd8' }); }
-    if (ev === 'hit') { if (mine) sfx.hit(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'Paf ! ❄️', c: '#2e86de' }); }
+    if (ev === 'hit') { if (mine) sfx.hit(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'Boum ! 🛷', c: '#c0392b' }); }
   }
   const dog = m.p.find((q) => q[0] === 'akino');
   if (dog && race.dogState !== dog[10]) { if (race.dogState === 2 && dog[10] === 0.5) toast('🐶 Akino est épuisé ! 🐢', 2000); race.dogState = dog[10]; }
@@ -351,12 +366,13 @@ function draw(t) {
     ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t / 150); ctx.fillStyle = '#7fb2ff'; ctx.beginPath(); ctx.arc(cx, cy - z * 7, 46, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
     ctx.drawImage(canSprite(), cx - 28, cy - 44 - z * 7 + Math.sin(t / 200) * 3, 56, 84);
   }
-  // boules de neige
-  cur.b.forEach(([bx, by], i) => {
+  // luges folles
+  cur.b.forEach(([bx, by, dir], i) => {
     if (prev && prev.b.length === cur.b.length) { bx = prev.b[i][0] + (bx - prev.b[i][0]) * a; }
-    ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(bx, by + 24, 26, 8, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#9fb7cc'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(bx, by, 26, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#dde8f2'; ctx.beginPath(); ctx.arc(bx + 8, by + 8, 10, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(bx, by + 30, 70, 11, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(bx, by); if (dir < 0) ctx.scale(-1, 1);
+    ctx.drawImage(sledSprite(), -90, -50, 180, 90);
+    ctx.restore();
   });
   // joueurs (triés par y pour la profondeur)
   const ps = cur.p.map((p) => {

@@ -4,7 +4,7 @@ import { KID_IDS } from './avatars.js';
 
 export const W = 640, H = 1100;
 export const SLEIGH = { x: 320, y: 560, r: 105 };
-const PR = 32, BALL_R = 26, SPEED = 270, MAX_CARRY = 3;
+const PR = 32, BALL_R = 40, SPEED = 270, MAX_CARRY = 3;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -104,7 +104,7 @@ export class Host {
       this.toAll({ t: 'intro', title: `Manche ${r} / ${C.ROUNDS}`,
         sub: (this.mode === 'coop'
           ? `Ensemble, livrez ${target} points de cadeaux au traîneau !` + (this.bonus ? `<br>⏱️ +${this.bonus} s gagnées au quiz !` : '')
-          : 'Ramasse un max de cadeaux et rapporte-les au traîneau !<br>Attention aux boules de neige ❄️')
+          : 'Ramasse un max de cadeaux et rapporte-les au traîneau !<br>Attention aux luges folles 🛷')
           + '<br>⚡ Attrape les canettes BOOST pour aller plus vite !'
           + (this.players.has('akino') ? '<br>🐶 Akino démarre à fond… mais s\'épuise à mi-manche !' : ''),
         ms: 4500, countdown: true }, true);
@@ -196,7 +196,7 @@ export class Host {
             if (c.z <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < 60) { p.boost = C.BOOST_SECONDS; this.cans.splice(i, 1); events.push(['boost', p.kid]); }
           }
         }
-        // boules de neige
+        // luges folles
         ballT -= DT;
         if (ballT <= 0) {
           ballT = this.mode === 'coop' ? rnd(2.2, 3.5) : rnd(1.6, 2.8);
@@ -222,7 +222,7 @@ export class Host {
             p: ps.map((p) => [p.kid, Math.round(p.x), Math.round(p.y), p.face, p.carry.length, p.carry.includes(3) ? 1 : 0, p.stun > 0 ? 1 : p.inv > 0 ? 2 : 0, p.round, p.connected ? 1 : 0, p.boost > 0 ? 1 : 0, p.kid === 'akino' ? (left > dur / 2 ? 2 : 0.5) : 1]),
             c: this.cans.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.z * 100)]),
             g: this.gifts.map((g) => [g.id, Math.round(g.x), Math.round(g.y), g.gold ? 1 : 0, g.c, Math.round(g.z * 100)]),
-            b: this.balls.map((b) => [Math.round(b.x), Math.round(b.y)]),
+            b: this.balls.map((b) => [Math.round(b.x), Math.round(b.y), b.vx > 0 ? 1 : -1]),
             e: events });
           events = [];
         }
