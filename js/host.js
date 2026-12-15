@@ -17,6 +17,7 @@ export class Host {
     this.phase = 'lobby';
     this.lastPhaseMsg = null;
     this.usedQ = new Set();
+    try { JSON.parse(localStorage.getItem('pinouille-usedQ') || '[]').forEach((q) => { const i = C.QUESTIONS.findIndex((x) => x.q === q); if (i >= 0) this.usedQ.add(i); }); } catch (e) {}
     this.bonus = 0;
   }
   // ----- envoi -----
@@ -245,6 +246,7 @@ export class Host {
       let pool = C.QUESTIONS.map((q, i) => i).filter((i) => !this.usedQ.has(i));
       if (!pool.length) { this.usedQ.clear(); pool = C.QUESTIONS.map((q, i) => i); }
       const qi = pool[Math.floor(Math.random() * pool.length)]; this.usedQ.add(qi);
+      try { localStorage.setItem('pinouille-usedQ', JSON.stringify([...this.usedQ].map((i) => C.QUESTIONS[i].q))); } catch (e) {}
       const Q = C.QUESTIONS[qi];
       const order = shuffle([0, 1, 2, 3]);
       const correct = order.indexOf(0);
