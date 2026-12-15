@@ -4,11 +4,13 @@ export const MESSAGE = 'Joyeux Noël Enelia, Mila, Irina et Aidan ! 🎄<br>Biso
 const FAST = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fast'); // mode test rapide
 export const RACE_SECONDS = FAST ? 12 : 30;        // durée d'une manche de course
 export const ROUNDS = FAST ? 2 : 3;               // nombre de manches de course
-export const QUIZ_QUESTIONS = FAST ? 2 : 4;       // questions entre deux manches
+export const QUIZ_QUESTIONS = FAST ? 2 : 3;       // questions entre deux manches
 export const QUIZ_SECONDS = FAST ? 5 : 15;        // temps pour répondre
 export const COOP_TARGET_PER_PLAYER = 12; // objectif de points par joueur et par manche en coop
 export const BOOST_MULT = 1.7;        // vitesse avec une canette BOOST
-export const BOOST_SECONDS = 5;       // durée du boost
+export const BOOST_SECONDS = 5;
+export const CHAMP_MULT = 2.6;        // super boost de la bouteille de champagne (2 par manche)
+export const CHAMP_SECONDS = 6;       // durée du boost
 export const COOP_BONUS_SECONDS = 3;   // secondes gagnées par bonne réponse en coop
 
 // q = question, a = réponses (la PREMIÈRE est la bonne, elles sont mélangées en jeu), f = le petit commentaire après

@@ -37,6 +37,7 @@ const sfx = {
   gold: () => { beep(988, 0.1, 'triangle'); beep(1319, 0.15, 'triangle', 0.15, 0.08); },
   deliver: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.15, 'triangle', 0.12, i * 0.07)),
   hit: () => { beep(140, 0.3, 'sawtooth', 0.12); if (navigator.vibrate) navigator.vibrate(150); },
+  champ: () => { beep(180, 0.08, 'square', 0.12); [523, 784, 1047, 1568, 2093].forEach((f, i) => beep(f, 0.12, 'triangle', 0.1, 0.06 + i * 0.05)); },
   boost: () => [440, 660, 880, 1320].forEach((f, i) => beep(f, 0.1, 'sawtooth', 0.07, i * 0.05)),
   tick: () => beep(660, 0.1, 'square', 0.06),
   go: () => beep(990, 0.35, 'square', 0.08),
@@ -274,6 +275,19 @@ function sledSprite() { // luge rouge avec un lutin maléfique dedans, vue de c�
   x.fillStyle = '#f5c518'; x.fillRect(42, Y + 38, 104, 6);
   return (sledSpr = c);
 }
+let champSpr = null;
+function champSprite() { // bouteille de champagne
+  if (champSpr) return champSpr;
+  const c = document.createElement('canvas'); c.width = 60; c.height = 120; const x = c.getContext('2d');
+  x.lineJoin = 'round'; x.strokeStyle = '#0d2b18'; x.lineWidth = 3;
+  const g = x.createLinearGradient(10, 0, 50, 0); g.addColorStop(0, '#0f4d2a'); g.addColorStop(0.4, '#2f8a55'); g.addColorStop(1, '#0b3a20');
+  x.fillStyle = g; x.beginPath(); x.moveTo(23, 24); x.lineTo(37, 24); x.lineTo(37, 44); x.quadraticCurveTo(52, 52, 52, 68); x.lineTo(52, 112); x.lineTo(8, 112); x.lineTo(8, 68); x.quadraticCurveTo(8, 52, 23, 44); x.closePath(); x.fill(); x.stroke();
+  x.fillStyle = '#f5c518'; x.strokeStyle = '#9a7410'; x.beginPath(); x.moveTo(21, 6); x.lineTo(39, 6); x.lineTo(39, 40); x.lineTo(21, 40); x.closePath(); x.fill(); x.stroke();
+  x.fillStyle = '#f7f1dc'; x.fillRect(11, 72, 38, 26); x.strokeStyle = '#c9a227'; x.strokeRect(11, 72, 38, 26);
+  x.fillStyle = '#9a7410'; x.font = 'bold 9px Arial'; x.textAlign = 'center'; x.fillText('SUPER', 30, 84); x.fillText('BOOST', 30, 94);
+  x.fillStyle = '#ffffff88'; x.fillRect(14, 58, 4, 50);
+  return (champSpr = c);
+}
 let canSpr = null;
 function canSprite() {
   if (canSpr) return canSpr;
@@ -340,6 +354,7 @@ function raceState(m) {
     const mine = kid === myKid;
     if (ev === 'pick' && mine) (v ? sfx.gold : sfx.pick)();
     if (ev === 'deliver') { if (mine || race.m.mode === 'coop') sfx.deliver(); race.pops.push({ x: SLEIGH.x, y: SLEIGH.y - 60, t: 0, txt: `+${v}`, c: col(kid) }); }
+    if (ev === 'champ') { sfx.champ(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 130, t: 0, txt: 'SUPER BOOST 🍾', c: '#c9a227' }); }
     if (ev === 'boost') { if (mine) sfx.boost(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'BOOST ⚡', c: '#2e5bd8' }); }
     if (ev === 'hit') { if (mine) sfx.hit(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'Boum ! 🛷', c: '#c0392b' }); }
   }
@@ -382,7 +397,14 @@ function draw(t) {
     }
   }
   // canettes BOOST
-  for (const [, cx, cy, z] of cur.c || []) {
+  for (const [, cx, cy, z, ch] of cur.c || []) {
+    if (ch) { // bouteille de champagne : halo doré + étincelles
+      ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(cx, cy + 40, 22, 7, 0, 0, 7); ctx.fill();
+      ctx.globalAlpha = 0.4 + 0.3 * Math.sin(t / 120); ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(cx, cy - z * 7, 58, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      for (let k = 0; k < 4; k++) { const a2 = t / 300 + k * 1.57; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✨', cx + Math.cos(a2) * 50, cy - 10 + Math.sin(a2) * 50); }
+      ctx.drawImage(champSprite(), cx - 25, cy - 70 - z * 7 + Math.sin(t / 180) * 3, 50, 100);
+      continue;
+    }
     ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(cx, cy + 26, 20, 7, 0, 0, 7); ctx.fill();
     ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t / 150); ctx.fillStyle = '#7fb2ff'; ctx.beginPath(); ctx.arc(cx, cy - z * 7, 46, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
     ctx.drawImage(canSprite(), cx - 28, cy - 44 - z * 7 + Math.sin(t / 200) * 3, 56, 84);
@@ -409,7 +431,7 @@ function draw(t) {
     ctx.fillStyle = me ? col(p.kid) + '88' : 'rgba(0,0,0,.18)';
     ctx.beginPath(); ctx.ellipse(p.x, p.y + 52, 62, 16, 0, 0, 7); ctx.fill();
     if (p.boost) { // traînée de vitesse
-      ctx.strokeStyle = '#4f7cf0'; ctx.lineWidth = 6; ctx.globalAlpha = 0.6;
+      ctx.strokeStyle = p.boost === 2 ? '#f5c518' : '#4f7cf0'; ctx.lineWidth = p.boost === 2 ? 9 : 6; ctx.globalAlpha = 0.7;
       for (let i = 0; i < 3; i++) { const yy = p.y - 40 + i * 28 - bob, xx = p.x - p.face * 90; ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx - p.face * (40 + 20 * Math.sin(t / 60 + i)), yy); ctx.stroke(); }
       ctx.globalAlpha = 1;
     }
@@ -421,7 +443,7 @@ function draw(t) {
     ctx.drawImage(sprites[p.kid], -88, -122, 180, 198);
     ctx.restore();
     ctx.globalAlpha = 1;
-    if (p.boost || (p.dog && p.dog !== 1)) { ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(p.boost ? '⚡' : p.dog > 1 ? '🚀' : '🐢', p.x + 70, p.y - 100 - bob); }
+    if (p.boost || (p.dog && p.dog !== 1)) { ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(p.boost === 2 ? '🍾' : p.boost ? '⚡' : p.dog > 1 ? '🚀' : '🐢', p.x + 70, p.y - 100 - bob); }
     if (p.st === 1) { ctx.font = '34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💫', p.x + Math.sin(t / 80) * 20, p.y - 120); }
     // étiquette du prénom
     ctx.font = 'bold 26px Trebuchet MS, sans-serif'; ctx.textAlign = 'center';

@@ -105,7 +105,7 @@ export class Host {
         sub: (this.mode === 'coop'
           ? `Ensemble, livrez ${target} points de cadeaux au traîneau !` + (this.bonus ? `<br>⏱️ +${this.bonus} s gagnées au quiz !` : '')
           : 'Ramasse un max de cadeaux et rapporte-les au traîneau !<br>Attention aux luges folles 🛷')
-          + '<br>⚡ Attrape les canettes BOOST pour aller plus vite !'
+          + '<br>⚡ Attrape les canettes BOOST pour aller plus vite !<br>🍾 2 bouteilles de champagne par manche = SUPER BOOST !'
           + (this.players.has('akino') ? '<br>🐶 Akino démarre à fond… mais s\'épuise à mi-manche !' : ''),
         ms: 4500, countdown: true }, true);
       await sleep(4500);
@@ -138,10 +138,13 @@ export class Host {
       const ps = [...this.players.values()];
       ps.forEach((p, i) => { const a = Math.PI / 4 + (i / ps.length) * Math.PI * 2; p.x = SLEIGH.x + Math.cos(a) * 210; p.y = SLEIGH.y + Math.sin(a) * 360; p.carry = []; p.stun = 0; p.inv = 0; p.round = 0; p.face = p.x < W / 2 ? 1 : -1; p.ix = p.iy = 0; p.tx = null; });
       this.gifts = []; this.balls = []; this.cans = []; this.gid = 0;
-      ps.forEach((p) => { p.boost = 0; });
+      ps.forEach((p) => { p.boost = 0; p.boostMult = 1; });
+      // 2 bouteilles de champagne par manche, à des moments au hasard
+      const champAt = [rnd(0.2, 0.45), rnd(0.55, 0.8)].map((f) => dur * (1 - f));
       let left = dur, ballT = 2.5, canT = 3, tick = 0, events = [];
       // vitesse : niveau de base x1, canette BOOST x1.7 pendant 5 s ; Akino x2 en début de manche puis x0.5 à partir de la moitié
-      const speedMult = (p) => (p.kid === 'akino' ? (left > dur / 2 ? 2 : 0.5) : 1) * (p.boost > 0 ? C.BOOST_MULT : 1);
+      const spawnBonus = (ch) => { let x, y; do { x = rnd(60, W - 60); y = rnd(110, H - 80); } while (Math.hypot(x - SLEIGH.x, y - SLEIGH.y) < 170); this.cans.push({ id: ++this.gid, x, y, z: 1, ch }); };
+      const speedMult = (p) => (p.kid === 'akino' ? (left > dur / 2 ? 2 : 0.5) : 1) * (p.boost > 0 ? p.boostMult : 1);
       const nGifts = () => 4 + 2 * Math.max(1, this.connected().length);
       const spawnGift = (x, y) => {
         if (x === undefined) { do { x = rnd(50, W - 50); y = rnd(90, H - 60); } while (Math.hypot(x - SLEIGH.x, y - SLEIGH.y) < 170); }
@@ -186,14 +189,15 @@ export class Host {
         canT -= DT;
         if (canT <= 0) {
           canT = rnd(4, 7);
-          if (this.cans.length < 2) { let x, y; do { x = rnd(60, W - 60); y = rnd(110, H - 80); } while (Math.hypot(x - SLEIGH.x, y - SLEIGH.y) < 170); this.cans.push({ id: ++this.gid, x, y, z: 1 }); }
+          if (this.cans.filter((c) => !c.ch).length < 2) spawnBonus(false);
         }
+        while (champAt.length && left <= champAt[0]) { champAt.shift(); spawnBonus(true); }
         for (const c of this.cans) if (c.z > 0) c.z = Math.max(0, c.z - DT / 0.9);
         for (const p of ps) {
           if (p.stun > 0) continue;
           for (let i = this.cans.length - 1; i >= 0; i--) {
             const c = this.cans[i];
-            if (c.z <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < 60) { p.boost = C.BOOST_SECONDS; this.cans.splice(i, 1); events.push(['boost', p.kid]); }
+            if (c.z <= 0 && Math.hypot(c.x - p.x, c.y - p.y) < 60) { p.boost = c.ch ? C.CHAMP_SECONDS : C.BOOST_SECONDS; p.boostMult = c.ch ? C.CHAMP_MULT : C.BOOST_MULT; this.cans.splice(i, 1); events.push([c.ch ? 'champ' : 'boost', p.kid]); }
           }
         }
         // luges folles
@@ -219,8 +223,8 @@ export class Host {
         // diffusion à 15 Hz
         if (tick % 2 === 0 || left <= 0) {
           this.toAll({ t: 's', tl: Math.max(0, left),
-            p: ps.map((p) => [p.kid, Math.round(p.x), Math.round(p.y), p.face, p.carry.length, p.carry.includes(3) ? 1 : 0, p.stun > 0 ? 1 : p.inv > 0 ? 2 : 0, p.round, p.connected ? 1 : 0, p.boost > 0 ? 1 : 0, p.kid === 'akino' ? (left > dur / 2 ? 2 : 0.5) : 1]),
-            c: this.cans.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.z * 100)]),
+            p: ps.map((p) => [p.kid, Math.round(p.x), Math.round(p.y), p.face, p.carry.length, p.carry.includes(3) ? 1 : 0, p.stun > 0 ? 1 : p.inv > 0 ? 2 : 0, p.round, p.connected ? 1 : 0, p.boost > 0 ? (p.boostMult > C.BOOST_MULT ? 2 : 1) : 0, p.kid === 'akino' ? (left > dur / 2 ? 2 : 0.5) : 1]),
+            c: this.cans.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.z * 100), c.ch ? 1 : 0]),
             g: this.gifts.map((g) => [g.id, Math.round(g.x), Math.round(g.y), g.gold ? 1 : 0, g.c, Math.round(g.z * 100)]),
             b: this.balls.map((b) => [Math.round(b.x), Math.round(b.y), b.vx > 0 ? 1 : -1]),
             e: events });
