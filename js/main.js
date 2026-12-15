@@ -32,13 +32,74 @@ function beep(freq, dur = 0.12, type = 'sine', vol = 0.15, delay = 0) {
   const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur);
 }
+let noiseBuf = null;
+function noise(sparse = 0) { // buffer de bruit (sparse > 0 : crépitements de bulles)
+  const len = actx.sampleRate * 2, b = actx.createBuffer(1, len, actx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = sparse ? (Math.random() < sparse ? (Math.random() * 2 - 1) : 0) : Math.random() * 2 - 1;
+  return b;
+}
+function noiseSrc(sparse = 0) { const s = actx.createBufferSource(); s.buffer = sparse ? noise(sparse) : (noiseBuf || (noiseBuf = noise())); return s; }
+// hennissement de cheval (synthèse : voix aiguë qui tremble et descend, puis ébrouement)
+function neigh() {
+  if (!actx) return; const t = actx.currentTime, D = 1.15;
+  const out = actx.createGain(); out.gain.value = 1.1; out.connect(actx.destination);
+  const env = actx.createGain(); env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.5, t + 0.06); env.gain.setValueAtTime(0.5, t + 0.55); env.gain.exponentialRampToValueAtTime(0.0001, t + D);
+  const f1 = actx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 1400; f1.Q.value = 1.2;
+  const f2 = actx.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 2600; f2.gain.value = 8;
+  const trem = actx.createGain(); trem.gain.value = 1;
+  f1.connect(f2).connect(trem).connect(env).connect(out);
+  const lfo = actx.createOscillator(); lfo.frequency.setValueAtTime(15, t); lfo.frequency.linearRampToValueAtTime(9, t + D);
+  const vib = actx.createGain(); vib.gain.setValueAtTime(60, t); vib.gain.linearRampToValueAtTime(420, t + 0.5); vib.gain.linearRampToValueAtTime(260, t + D);
+  const tg = actx.createGain(); tg.gain.value = 0.45; lfo.connect(tg).connect(trem.gain);
+  lfo.connect(vib);
+  [0, 9].forEach((det, i) => {
+    const o = actx.createOscillator(); o.type = i ? 'square' : 'sawtooth'; o.detune.value = det;
+    o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(1150, t + 0.09); o.frequency.exponentialRampToValueAtTime(820, t + 0.45); o.frequency.exponentialRampToValueAtTime(430, t + D);
+    vib.connect(o.detune); const g = actx.createGain(); g.gain.value = i ? 0.25 : 0.5; o.connect(g).connect(f1); o.start(t); o.stop(t + D);
+  });
+  const br = noiseSrc(), bf = actx.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 3200; bf.Q.value = 0.8;
+  const bg = actx.createGain(); bg.gain.value = 0.12; br.connect(bf).connect(bg).connect(env); br.start(t); br.stop(t + D);
+  lfo.start(t); lfo.stop(t + D);
+  // ébrouement final (lèvres qui vibrent)
+  const s = noiseSrc(), sf = actx.createBiquadFilter(); sf.type = 'lowpass'; sf.frequency.value = 700;
+  const sg = actx.createGain(), am = actx.createOscillator(), amg = actx.createGain(); am.frequency.value = 28; amg.gain.value = 0.35;
+  sg.gain.setValueAtTime(0.0001, t + D - 0.05); sg.gain.linearRampToValueAtTime(0.4, t + D + 0.02); sg.gain.exponentialRampToValueAtTime(0.001, t + D + 0.35);
+  am.connect(amg).connect(sg.gain); s.connect(sf).connect(sg).connect(out); s.start(t + D - 0.05); s.stop(t + D + 0.4); am.start(t + D - 0.05); am.stop(t + D + 0.4);
+}
+// « Wouf wouf » pour Akino
+function bark() {
+  if (!actx) return;
+  [0, 0.22].forEach((dl) => {
+    const t = actx.currentTime + dl, o = actx.createOscillator(), f = actx.createBiquadFilter(), g = actx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(190, t + 0.14);
+    f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.5;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(f).connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.17);
+    const n = noiseSrc(), nf = actx.createBiquadFilter(), ng = actx.createGain(); nf.type = 'bandpass'; nf.frequency.value = 1500; ng.gain.setValueAtTime(0.25, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    n.connect(nf).connect(ng).connect(actx.destination); n.start(t); n.stop(t + 0.09);
+  });
+}
+// bouchon de champagne qui saute + pétillement
+function champagne() {
+  if (!actx) return; const t = actx.currentTime;
+  const n = noiseSrc(), nf = actx.createBiquadFilter(), ng = actx.createGain(); nf.type = 'bandpass'; nf.frequency.value = 1700; nf.Q.value = 0.9;
+  ng.gain.setValueAtTime(0.6, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.07); n.connect(nf).connect(ng).connect(actx.destination); n.start(t); n.stop(t + 0.08);
+  const o = actx.createOscillator(), og = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.07);
+  og.gain.setValueAtTime(0.5, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.09); o.connect(og).connect(actx.destination); o.start(t); o.stop(t + 0.1);
+  const z = noiseSrc(0.02), zf = actx.createBiquadFilter(), zg = actx.createGain(); zf.type = 'highpass'; zf.frequency.value = 4000;
+  zg.gain.setValueAtTime(0.0001, t + 0.05); zg.gain.linearRampToValueAtTime(0.9, t + 0.15); zg.gain.exponentialRampToValueAtTime(0.001, t + 1.8);
+  z.connect(zf).connect(zg).connect(actx.destination); z.start(t + 0.05); z.stop(t + 1.9);
+  const h = noiseSrc(), hf = actx.createBiquadFilter(), hg = actx.createGain(); hf.type = 'highpass'; hf.frequency.value = 6000;
+  hg.gain.setValueAtTime(0.0001, t + 0.04); hg.gain.linearRampToValueAtTime(0.12, t + 0.12); hg.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+  h.connect(hf).connect(hg).connect(actx.destination); h.start(t + 0.04); h.stop(t + 1.3);
+}
 const sfx = {
   pick: () => beep(880, 0.08, 'triangle'),
   gold: () => { beep(988, 0.1, 'triangle'); beep(1319, 0.15, 'triangle', 0.15, 0.08); },
   deliver: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.15, 'triangle', 0.12, i * 0.07)),
   hit: () => { beep(140, 0.3, 'sawtooth', 0.12); if (navigator.vibrate) navigator.vibrate(150); },
-  champ: () => { beep(180, 0.08, 'square', 0.12); [523, 784, 1047, 1568, 2093].forEach((f, i) => beep(f, 0.12, 'triangle', 0.1, 0.06 + i * 0.05)); },
-  boost: () => [440, 660, 880, 1320].forEach((f, i) => beep(f, 0.1, 'sawtooth', 0.07, i * 0.05)),
+  champ: () => { champagne(); [523, 784, 1047, 1568, 2093].forEach((f, i) => beep(f, 0.12, 'triangle', 0.05, 0.3 + i * 0.05)); },
+  boost: (dog) => (dog ? bark : neigh)(),
   tick: () => beep(660, 0.1, 'square', 0.06),
   go: () => beep(990, 0.35, 'square', 0.08),
   good: () => [659, 880].forEach((f, i) => beep(f, 0.18, 'triangle', 0.15, i * 0.1)),
@@ -355,7 +416,7 @@ function raceState(m) {
     if (ev === 'pick' && mine) (v ? sfx.gold : sfx.pick)();
     if (ev === 'deliver') { if (mine || race.m.mode === 'coop') sfx.deliver(); race.pops.push({ x: SLEIGH.x, y: SLEIGH.y - 60, t: 0, txt: `+${v}`, c: col(kid) }); }
     if (ev === 'champ') { sfx.champ(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 130, t: 0, txt: 'SUPER BOOST 🍾', c: '#c9a227' }); }
-    if (ev === 'boost') { if (mine) sfx.boost(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'BOOST ⚡', c: '#2e5bd8' }); }
+    if (ev === 'boost') { if (mine) sfx.boost(kid === 'akino'); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'BOOST ⚡', c: '#2e5bd8' }); }
     if (ev === 'hit') { if (mine) sfx.hit(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'Boum ! 🛷', c: '#c0392b' }); }
   }
   const dog = m.p.find((q) => q[0] === 'akino');
