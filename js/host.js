@@ -2,6 +2,7 @@
 import * as C from './config.js';
 import { KID_IDS } from './avatars.js';
 
+const THEME_IDS = ['classique', 'japon', 'montagne', 'veretz'];
 export const W = 640, H = 1100;
 export const SLEIGH = { x: 320, y: 560, r: 105 };
 const PR = 32, BALL_R = 40, SPEED = 270, MAX_CARRY = 3;
@@ -152,7 +153,11 @@ export class Host {
         this.gifts.push({ id: ++this.gid, x, y, z: 1, gold: Math.random() < 0.12, c: (Math.random() * 3) | 0 });
       };
       for (let i = 0; i < nGifts(); i++) spawnGift();
-      this.toAll({ t: 'raceStart', round, rounds: C.ROUNDS, dur, mode: this.mode, target, W, H }, true);
+      // fond d'écran : un décor différent à chaque manche (ordre au hasard)
+      if (round === 1 || !this.themeOrder) this.themeOrder = THEME_IDS.slice().sort(() => Math.random() - 0.5);
+      const forced = new URLSearchParams(location.search).get('theme');
+      const theme = THEME_IDS.includes(forced) ? forced : this.themeOrder[(round - 1) % this.themeOrder.length];
+      this.toAll({ t: 'raceStart', round, rounds: C.ROUNDS, dur, mode: this.mode, target, W, H, theme }, true);
       const DT = 1 / 30;
       const iv = setInterval(() => {
         left -= DT; tick++;

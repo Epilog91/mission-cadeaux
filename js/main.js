@@ -3,6 +3,7 @@ import { horseSVG } from './horse.js';
 import * as C from './config.js';
 import { makeCode, createHost, joinHost } from './net.js';
 import { Host, W, H, SLEIGH } from './host.js';
+import { THEMES, drawTheme } from './themes.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -362,20 +363,12 @@ function canSprite() {
   x.fillStyle = '#fff'; x.font = 'bold 11px Arial'; x.textAlign = 'center'; x.fillText('BOOST', 30, 72);
   return (canSpr = cv2);
 }
+const bgCache = {};
 let bgCanvas = null;
-function buildBg() {
-  if (bgCanvas) return bgCanvas;
+function buildBg(theme = 'classique') {
+  if (bgCache[theme]) return (bgCanvas = bgCache[theme]);
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#f4f9ff'); g.addColorStop(1, '#dceaf7'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  let seed = 7; const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  x.fillStyle = '#c9dcee'; for (let i = 0; i < 70; i++) { x.beginPath(); x.ellipse(r() * W, r() * H, 20 + r() * 40, 6 + r() * 8, 0, 0, 7); x.fill(); }
-  // sapins en bordure
-  const tree = (tx, ty, s) => {
-    x.fillStyle = '#6b4226'; x.fillRect(tx - 5 * s, ty + 18 * s, 10 * s, 12 * s);
-    x.fillStyle = '#1e7d4a'; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(tx, ty - 34 * s + i * 14 * s); x.lineTo(tx - (20 + i * 6) * s, ty + (i * 14 - 4) * s); x.lineTo(tx + (20 + i * 6) * s, ty + (i * 14 - 4) * s); x.fill(); }
-    x.fillStyle = '#fff'; x.beginPath(); x.moveTo(tx, ty - 34 * s); x.lineTo(tx - 8 * s, ty - 22 * s); x.lineTo(tx + 8 * s, ty - 22 * s); x.fill();
-  };
-  for (let i = 0; i < 7; i++) { tree(30 + i * 100, 26, 0.8); tree(60 + i * 100, H - 22, 0.8); }
+  drawTheme(x, theme);
   // zone de livraison
   x.save(); x.setLineDash([18, 12]); x.lineWidth = 6; x.strokeStyle = '#f5c518'; x.beginPath(); x.arc(SLEIGH.x, SLEIGH.y, SLEIGH.r, 0, 7); x.stroke(); x.restore();
   x.fillStyle = '#f5c51833'; x.beginPath(); x.arc(SLEIGH.x, SLEIGH.y, SLEIGH.r, 0, 7); x.fill();
@@ -387,14 +380,14 @@ function buildBg() {
   x.strokeStyle = '#f5c518'; x.lineWidth = 4; x.beginPath(); x.moveTo(-70, 20); x.lineTo(48, 20); x.stroke();
   x.restore();
   x.font = 'bold 26px Trebuchet MS, sans-serif'; x.textAlign = 'center'; x.fillStyle = '#b3202a'; x.fillText('TRAÎNEAU', SLEIGH.x, SLEIGH.y + 95);
-  return (bgCanvas = c);
+  return (bgCanvas = bgCache[theme] = c);
 }
 
 // ---------------- course : boucle ----------------
 let race = null, raceDone = false, raf = 0;
 const cv = $('cv'), ctx = cv.getContext('2d');
 async function startRace(m) {
-  await buildSprites(); buildBg();
+  await buildSprites(); buildBg(m.theme);
   race = { m, prev: null, cur: null, curAt: 0, pops: [], flakes: Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 2 + Math.random() * 3 })), bob: {}, lastPos: {}, team: 0 };
   raceDone = false;
   $('teamBar').style.display = m.mode === 'coop' ? 'block' : 'none';
