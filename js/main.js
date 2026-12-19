@@ -4,6 +4,7 @@ import * as C from './config.js';
 import { makeCode, createHost, joinHost } from './net.js';
 import { Host, W, H, SLEIGH } from './host.js';
 import { THEMES, drawTheme } from './themes.js';
+import * as REC from './records.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -167,6 +168,20 @@ function renderMe() {
 try { const k = localStorage.getItem('pinouille-kid'); if (KID_IDS.includes(k)) myKid = k; } catch (e) {}
 setTimeout(() => { if (myKid) renderMe(); else showPick(); }, 0);
 $('bCreate').onclick = () => startHost();
+// ---------------- classement du mois ----------------
+let monthBack = 'home';
+async function showMonth() {
+  monthBack = currentScreen === 'month' ? monthBack : currentScreen;
+  $('monthSub').textContent = 'Chargement…'; $('monthList').innerHTML = ''; show('month');
+  try {
+    const { rows, games } = await REC.monthTable();
+    $('monthSub').textContent = games ? `${games} partie${games > 1 ? 's' : ''} sur les ${C.RESULTS_KEEP_DAYS} derniers jours` : `Aucune partie terminée ces ${C.RESULTS_KEEP_DAYS} derniers jours`;
+    $('monthList').innerHTML = rows.map((r, i) => `<div class="line" style="background:${col(r.kid)}55"><span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${mini(r.kid)}<span class="name">${name(r.kid)}${r.kid === myKid ? ' (toi)' : ''}</span><span class="pts">${r.wins} 🏆<small>${r.points} pts · ${r.games} partie${r.games > 1 ? 's' : ''} · record ${r.best} · ${r.trophies} 🏅</small></span></div>`).join('');
+  } catch (e) { $('monthSub').textContent = 'Impossible de charger le classement (pas de connexion ?)'; }
+}
+$('bMonth').onclick = showMonth;
+$('bMonthBack').onclick = () => show(monthBack === 'month' ? 'home' : monthBack);
+if (REC.enabled()) $('bMonth').style.display = '';
 function startHost(tries = 0) {
   audio(); keepAwake();
   $('homeErr').textContent = 'Création de la partie…';
@@ -252,7 +267,7 @@ function onMsg(m) {
   switch (m.t) {
     case 'lobby':
       lobby = m;
-      if (m.phase === 'lobby' && ['lobby', 'final', 'stand'].includes(currentScreen)) { if (myKid) { renderLobby(); show('lobby'); } }
+      if (m.phase === 'lobby' && ['lobby', 'final', 'stand', 'month'].includes(currentScreen)) { if (myKid) { renderLobby(); show('lobby'); } }
       else if (currentScreen === 'lobby') renderLobby();
       else if (currentScreen === 'pick') showPick();
       break;
@@ -677,9 +692,11 @@ function showFinal(m) {
   if (m.trophies && m.trophies.length) {
     h += `<h2 style="margin:18px 0 6px">🏅 Les trophées</h2><div class="trophies">${m.trophies.map((tr, i) => `<div class="tro" style="animation-delay:${0.3 + i * 0.25}s"><span class="te">${tr.emoji}</span><div class="tt"><b>${tr.title}</b><br>${tr.kids.map((k) => `${mini(k)} ${name(k)}`).join(' & ')}<div class="td">${tr.desc}</div></div></div>`).join('')}</div>`;
   }
+  if (REC.enabled()) h += `<button class="ghost" id="bMonthF">🏆 Classement du mois</button>`;
   h += role === 'host' ? `<button class="green" id="bAgain">Rejouer 🔁</button>` : `<div class="hint" style="margin-top:16px">⏳ ${'L\'hôte'} peut relancer une partie</div>`;
   $('final').innerHTML = h; show('final');
   if ($('bAgain')) $('bAgain').onclick = () => send({ t: 'again' });
+  if ($('bMonthF')) $('bMonthF').onclick = () => setTimeout(showMonth, 600); // laisse le temps à l'hôte d'enregistrer
   sfx.fanfare(); confetti();
 }
 function confetti() {

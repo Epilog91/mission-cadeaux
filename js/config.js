@@ -10,6 +10,9 @@ export const COOP_TARGET_PER_PLAYER = 12; // objectif de points par joueur et pa
 export const BOOST_MULT = 1.7;        // vitesse avec une canette BOOST
 export const BOOST_SECONDS = 5;
 export const CHAMP_MULT = 2.6;        // super boost de la bouteille de champagne (2 par manche)
+// Classement du mois : adresse de la base Firebase Realtime Database (vide = désactivé)
+export const RESULTS_DB_URL = '';
+export const RESULTS_KEEP_DAYS = 30;
 // cadeaux piégés : ils tremblent, et font perdre 1 s à celui qui les ramasse
 export const TRAP_CHANCE = 0.13;
 export const TRAP_STUN = 1;

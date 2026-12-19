@@ -1,6 +1,7 @@
 // Logique de jeu, exécutée uniquement sur le téléphone qui a créé la partie.
 import * as C from './config.js';
 import { KID_IDS } from './avatars.js';
+import { saveGame } from './records.js';
 
 const newStats = () => ({ gifts: 0, pts: 0, hits: 0, cans: 0, champ: 0, good: 0, first: 0, traps: 0, emo: 0 });
 const pl = (n, w, ws = w + 's') => `${n} ${n > 1 ? ws : w}`;
@@ -124,7 +125,9 @@ export class Host {
       if (r < C.ROUNDS) await this.runQuiz(r);
     }
     this.phase = 'final';
-    this.toAll(this.finalMsg(), true);
+    const fin = this.finalMsg();
+    this.toAll(fin, true);
+    saveGame(fin);
   }
   scoreList() {
     return [...this.players.values()].map((p) => ({ kid: p.kid, race: p.race, quiz: p.quiz, round: p.round, total: p.race + p.quiz }))

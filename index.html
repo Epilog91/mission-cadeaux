@@ -109,6 +109,9 @@
   .tro { display: flex; align-items: center; gap: 10px; background: #ffffffee; color: #222; border-radius: 16px; padding: 8px 12px; text-align: left; animation: troIn .5s both; }
   .tro .te { font-size: 38px; } .tro .td { font-size: 13px; color: #666; } .tro .mini { width: 30px; height: 30px; border-width: 2px; } .tro { padding: 6px 12px; } .tro .tt { line-height: 1.25; }
   @keyframes troIn { from { opacity: 0; transform: translateY(20px) scale(.9); } to { opacity: 1; transform: none; } }
+  #month > :first-child { margin-top: auto; } #month > :last-child { margin-bottom: auto; }
+  #monthList .line .pts small { display: block; font-size: 11px; font-weight: normal; opacity: .85; }
+  button.ghost { background: #ffffff22; box-shadow: none; font-size: 17px; }
   #bMusic { position: fixed; right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 20; min-width: 0; width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: 22px; background: #000a; box-shadow: none; margin: 0; }
   #toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); background: #000c; padding: 18px 22px; border-radius: 16px; font-size: 18px; display: none; z-index: 10; max-width: 90%; }
   .confetti { position: fixed; top: -20px; width: 10px; height: 16px; z-index: 5; pointer-events: none; animation: fall linear forwards; }
@@ -130,7 +133,16 @@
     <input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" inputmode="text">
     <button class="green" id="bJoin">Rejoindre</button>
   </div>
+  <button class="ghost" id="bMonth" style="display:none">🏆 Classement du mois</button>
   <div class="err" id="homeErr"></div>
+</div>
+
+<div class="screen" id="month">
+  <h1 style="font-size:32px">🏆 Classement du mois</h1>
+  <div class="hint" id="monthSub"></div>
+  <div class="list" id="monthList"></div>
+  <div class="hint">🏆 victoires en mode chacun pour soi · 🏅 trophées rigolos</div>
+  <button id="bMonthBack">Retour</button>
 </div>
 
 <div class="screen" id="pick">
