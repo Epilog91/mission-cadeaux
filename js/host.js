@@ -10,7 +10,7 @@ const pl = (n, w, ws = w + 's') => `${n} ${n > 1 ? ws : w}`;
 const THEME_IDS = ['classique', 'japon', 'montagne', 'veretz'];
 export const W = 640, H = 1100;
 export const SLEIGH = { x: 320, y: 560, r: 105 };
-const PR = 32, BALL_R = 40, SPEED = 270, MAX_CARRY = 3;
+const PR = 32, BALL_R = 40, SPEED = 405, MAX_CARRY = 3;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -113,11 +113,8 @@ export class Host {
       const dur = C.RACE_SECONDS + (this.mode === 'coop' ? this.bonus : 0);
       const target = C.COOP_TARGET_PER_PLAYER * Math.max(1, this.connected().length);
       this.toAll({ t: 'intro', title: `Manche ${r} / ${C.ROUNDS}`,
-        sub: (this.mode === 'coop'
-          ? `Ensemble, livrez ${target} points de cadeaux au traîneau !` + (this.bonus ? `<br>⏱️ +${this.bonus} s gagnées au quiz !` : '')
-          : 'Ramasse un max de cadeaux et rapporte-les au traîneau !<br>Attention aux luges folles 🛷')
-          + '<br>🎁 Méfie-toi des cadeaux qui tremblent : ils sont piégés !' + '<br>⚡ Attrape les canettes BOOST pour aller plus vite !<br>🍾 2 bouteilles de champagne par manche = SUPER BOOST !'
-          + (this.players.has('akino') ? '<br>🐶 Akino démarre à fond… mais s\'épuise à mi-manche !' : ''),
+        sub: '🎁 Attrapez les cadeaux et ramenez-les au traîneau<br>✋ 3 cadeaux max<br>🛷 Attention aux lutins<br>⚡ Canette = boost<br>🍾 Champagne = méga boost'
+          + (this.mode === 'coop' ? `<br>🎯 Objectif d'équipe : ${target} points` + (this.bonus ? ` (+${this.bonus} s gagnées)` : '') : ''),
         ms: 4500, countdown: true }, true);
       await sleep(4500);
       await this.race(r, dur, target);
@@ -304,7 +301,7 @@ export class Host {
   async runBlindTest(r) {
     if (!this.usedSongs) { this.usedSongs = new Set(); try { JSON.parse(localStorage.getItem('pinouille-usedSongs') || '[]').forEach((id) => this.usedSongs.add(id)); } catch (e) {} }
     const hostP = [...this.players.values()].find((p) => p.connId === 'local');
-    this.toAll({ t: 'intro', bt: true, title: '🎵 Blind test !', sub: `Écoutez bien le téléphone ${hostP ? 'de <b>' + kidName(hostP.kid) + '</b>' : 'qui a créé la partie'} 🔊<br>Trouvez le morceau le plus vite possible !<br>` + (this.mode === 'coop' ? `Chaque bonne réponse fait gagner ${C.COOP_BONUS_SECONDS} s à l'équipe !` : 'Bonne réponse = 5 points, le plus rapide +3 !'), ms: 4500 }, true);
+    this.toAll({ t: 'intro', bt: true, title: '🎵 Blind test !', sub: `🔊 Écoutez le téléphone ${hostP ? 'de <b>' + kidName(hostP.kid) + '</b>' : 'hôte'}<br>🎶 Trouvez le morceau !<br>` + (this.mode === 'coop' ? `✅ Bonne réponse = +${C.COOP_BONUS_SECONDS} s pour l'équipe` : '✅ Bonne réponse = 5 pts, le plus rapide +3'), ms: 4500 }, true);
     await sleep(4500);
     for (let n = 1; n <= C.BLINDTEST_SONGS; n++) {
       let pool = SONGS.filter((s) => !this.usedSongs.has(s.id));
@@ -321,8 +318,8 @@ export class Host {
   // ----- quiz -----
   async runQuiz(r) {
     this.toAll({ t: 'intro', title: '🎓 Quiz express', sub: this.mode === 'coop'
-      ? `Chaque bonne réponse fait gagner ${C.COOP_BONUS_SECONDS} secondes à l'équipe pour la prochaine manche !`
-      : 'Bonne réponse = 5 points. Le plus rapide gagne 3 points bonus !', ms: 4000 }, true);
+      ? `✅ Bonne réponse = +${C.COOP_BONUS_SECONDS} s pour l'équipe`
+      : '✅ Bonne réponse = 5 pts, le plus rapide +3', ms: 4000 }, true);
     await sleep(4000);
     for (let n = 1; n <= C.QUIZ_QUESTIONS; n++) {
       let pool = C.QUESTIONS.map((q, i) => i).filter((i) => !this.usedQ.has(i));

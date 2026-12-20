@@ -407,7 +407,7 @@ function champSprite() { // bouteille de champagne
   x.fillStyle = g; x.beginPath(); x.moveTo(23, 24); x.lineTo(37, 24); x.lineTo(37, 44); x.quadraticCurveTo(52, 52, 52, 68); x.lineTo(52, 112); x.lineTo(8, 112); x.lineTo(8, 68); x.quadraticCurveTo(8, 52, 23, 44); x.closePath(); x.fill(); x.stroke();
   x.fillStyle = '#f5c518'; x.strokeStyle = '#9a7410'; x.beginPath(); x.moveTo(21, 6); x.lineTo(39, 6); x.lineTo(39, 40); x.lineTo(21, 40); x.closePath(); x.fill(); x.stroke();
   x.fillStyle = '#f7f1dc'; x.fillRect(11, 72, 38, 26); x.strokeStyle = '#c9a227'; x.strokeRect(11, 72, 38, 26);
-  x.fillStyle = '#9a7410'; x.font = 'bold 9px Arial'; x.textAlign = 'center'; x.fillText('SUPER', 30, 84); x.fillText('BOOST', 30, 94);
+  x.fillStyle = '#9a7410'; x.font = 'bold 9px Arial'; x.textAlign = 'center'; x.fillText('MÉGA', 30, 84); x.fillText('BOOST', 30, 94);
   x.fillStyle = '#ffffff88'; x.fillRect(14, 58, 4, 50);
   return (champSpr = c);
 }
@@ -482,7 +482,7 @@ function raceState(m) {
     const mine = kid === myKid;
     if (ev === 'pick' && mine) (v ? sfx.gold : sfx.pick)();
     if (ev === 'deliver') { if (mine || race.m.mode === 'coop') sfx.deliver(); race.pops.push({ x: SLEIGH.x, y: SLEIGH.y - 60, t: 0, txt: `+${v}`, c: col(kid) }); }
-    if (ev === 'champ') { sfx.champ(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 130, t: 0, txt: 'SUPER BOOST 🍾', c: '#c9a227' }); }
+    if (ev === 'champ') { sfx.champ(); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 130, t: 0, txt: 'MÉGA BOOST 🍾', c: '#c9a227' }); }
     if (ev === 'boost') { if (mine) sfx.boost(kid === 'akino'); const p = m.p.find((q) => q[0] === kid); if (p) race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'BOOST ⚡', c: '#2e5bd8' }); }
     if (ev === 'trap') { if (mine) sfx.trap(); const p = m.p.find((q) => q[0] === kid); if (p) { race.pops.push({ x: p[1], y: p[2] - 120, t: 0, txt: 'Piégé ! 💥', c: '#8e44ad' }); burst(p[1], p[2] - 40); } }
     if (ev === 'emo') { race.bubbles[kid] = { e: EMOS[v] || '🙂', t: performance.now() }; if (!mine) sfx.pick(); }
