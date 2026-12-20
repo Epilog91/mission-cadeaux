@@ -13,6 +13,10 @@ export const CHAMP_MULT = 2.6;        // super boost de la bouteille de champagn
 // Classement du mois : adresse de la base Firebase Realtime Database (vide = désactivé)
 export const RESULTS_DB_URL = 'https://pinouille-2ccbd-default-rtdb.europe-west1.firebasedatabase.app';
 export const RESULTS_KEEP_DAYS = 30;
+// Blind test : remplace le quiz après cette manche (extraits joués sur le téléphone qui crée la partie)
+export const BLINDTEST_AFTER_ROUND = FAST ? 1 : 2;
+export const BLINDTEST_SONGS = FAST ? 2 : 3;
+export const BLINDTEST_SECONDS = FAST ? 6 : 20;
 // cadeaux piégés : ils tremblent, et font perdre 1 s à celui qui les ramasse
 export const TRAP_CHANCE = 0.13;
 export const TRAP_STUN = 1;

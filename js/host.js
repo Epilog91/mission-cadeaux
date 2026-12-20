@@ -1,7 +1,9 @@
 // Logique de jeu, exécutée uniquement sur le téléphone qui a créé la partie.
 import * as C from './config.js';
-import { KID_IDS } from './avatars.js';
+import { KID_IDS, kidInfo } from './avatars.js';
+const kidName = (k) => kidInfo(k).name;
 import { saveGame } from './records.js';
+import { SONGS } from './songs.js';
 
 const newStats = () => ({ gifts: 0, pts: 0, hits: 0, cans: 0, champ: 0, good: 0, first: 0, traps: 0, emo: 0 });
 const pl = (n, w, ws = w + 's') => `${n} ${n > 1 ? ws : w}`;
@@ -122,7 +124,7 @@ export class Host {
       this.bonus = 0;
       this.toAll(this.standings(r, target), true);
       await sleep(6000);
-      if (r < C.ROUNDS) await this.runQuiz(r);
+      if (r < C.ROUNDS) await (r === C.BLINDTEST_AFTER_ROUND ? this.runBlindTest(r) : this.runQuiz(r));
     }
     this.phase = 'final';
     const fin = this.finalMsg();
@@ -276,6 +278,46 @@ export class Host {
     });
   }
 
+  // une question à 4 réponses (quiz ou blind test) ; answers[0] = la bonne
+  async askQuestion({ id, num, total, q, answers, f, secs, extra = {} }) {
+    const order = shuffle([0, 1, 2, 3]);
+    const correct = order.indexOf(0);
+    await new Promise((resolve) => {
+      let finished = false;
+      this.quiz = { n: id, answers: {}, done: () => { if (!finished) { finished = true; clearTimeout(to); resolve(); } } };
+      const to = setTimeout(() => this.quiz.done(), secs * 1000);
+      this.toAll({ t: 'quizQ', n: id, num, total, q, a: order.map((k) => answers[k]), ms: secs * 1000, ...extra }, true);
+    });
+    const ans = this.quiz.answers; this.quiz = null;
+    const good = Object.entries(ans).filter(([, v]) => v.i === correct).sort((a, b) => a[1].at - b[1].at).map(([k]) => k);
+    for (const k of good) {
+      const p = this.players.get(k); if (!p) continue;
+      p.st.good++; if (k === good[0]) p.st.first++;
+      if (this.mode === 'coop') this.bonus += C.COOP_BONUS_SECONDS; else p.quiz += 5 + (k === good[0] ? 3 : 0);
+    }
+    this.toAll({ t: 'quizReveal', n: id, c: correct, f, good, first: good[0] || null, bt: !!extra.bt,
+      picks: Object.fromEntries(Object.entries(ans).map(([k, v]) => [k, v.i])), bonus: this.bonus, mode: this.mode, ms: 5500 }, true);
+    await sleep(5500);
+  }
+
+  // ----- blind test -----
+  async runBlindTest(r) {
+    if (!this.usedSongs) { this.usedSongs = new Set(); try { JSON.parse(localStorage.getItem('pinouille-usedSongs') || '[]').forEach((id) => this.usedSongs.add(id)); } catch (e) {} }
+    const hostP = [...this.players.values()].find((p) => p.connId === 'local');
+    this.toAll({ t: 'intro', bt: true, title: '🎵 Blind test !', sub: `Écoutez bien le téléphone ${hostP ? 'de <b>' + kidName(hostP.kid) + '</b>' : 'qui a créé la partie'} 🔊<br>Trouvez le morceau le plus vite possible !<br>` + (this.mode === 'coop' ? `Chaque bonne réponse fait gagner ${C.COOP_BONUS_SECONDS} s à l'équipe !` : 'Bonne réponse = 5 points, le plus rapide +3 !'), ms: 4500 }, true);
+    await sleep(4500);
+    for (let n = 1; n <= C.BLINDTEST_SONGS; n++) {
+      let pool = SONGS.filter((s) => !this.usedSongs.has(s.id));
+      if (!pool.length) { this.usedSongs.clear(); pool = SONGS.slice(); }
+      const S = pool[Math.floor(Math.random() * pool.length)]; this.usedSongs.add(S.id);
+      try { localStorage.setItem('pinouille-usedSongs', JSON.stringify([...this.usedSongs])); } catch (e) {}
+      const others = shuffle(SONGS.filter((s) => s.c === S.c && s.t !== S.t)).slice(0, 3);
+      const lab = (s) => `${s.t} — ${s.a}`;
+      await this.askQuestion({ id: `bt${r}-${n}`, num: n, total: C.BLINDTEST_SONGS, q: '🎵 Quel est ce morceau ?', answers: [lab(S), ...others.map(lab)],
+        f: `C'était « ${S.t} » — ${S.a} 🎶`, secs: C.BLINDTEST_SECONDS, extra: { bt: true, song: { id: S.id, p: S.p } } });
+    }
+  }
+
   // ----- quiz -----
   async runQuiz(r) {
     this.toAll({ t: 'intro', title: '🎓 Quiz express', sub: this.mode === 'coop'
@@ -288,27 +330,7 @@ export class Host {
       const qi = pool[Math.floor(Math.random() * pool.length)]; this.usedQ.add(qi);
       try { localStorage.setItem('pinouille-usedQ', JSON.stringify([...this.usedQ].map((i) => C.QUESTIONS[i].q))); } catch (e) {}
       const Q = C.QUESTIONS[qi];
-      const order = shuffle([0, 1, 2, 3]);
-      const correct = order.indexOf(0);
-      const id = `${r}-${n}`;
-      const start = Date.now();
-      await new Promise((resolve) => {
-        let finished = false;
-        this.quiz = { n: id, answers: {}, done: () => { if (!finished) { finished = true; clearTimeout(to); resolve(); } } };
-        const to = setTimeout(() => this.quiz.done(), C.QUIZ_SECONDS * 1000);
-        this.toAll({ t: 'quizQ', n: id, num: n, total: C.QUIZ_QUESTIONS, q: Q.q, a: order.map((k) => Q.a[k]), ms: C.QUIZ_SECONDS * 1000 }, true);
-      });
-      const ans = this.quiz.answers; this.quiz = null;
-      const good = Object.entries(ans).filter(([, v]) => v.i === correct).sort((a, b) => a[1].at - b[1].at).map(([k]) => k);
-      for (const k of good) {
-        const p = this.players.get(k); if (!p) continue;
-        p.st.good++; if (k === good[0]) p.st.first++;
-        if (this.mode === 'coop') this.bonus += C.COOP_BONUS_SECONDS; else p.quiz += 5 + (k === good[0] ? 3 : 0);
-      }
-      this.toAll({ t: 'quizReveal', n: id, c: correct, f: Q.f, good, first: good[0] || null,
-        picks: Object.fromEntries(Object.entries(ans).map(([k, v]) => [k, v.i])), bonus: this.bonus, mode: this.mode, ms: 5500 }, true);
-      await sleep(5500);
-      void start;
+      await this.askQuestion({ id: `${r}-${n}`, num: n, total: C.QUIZ_QUESTIONS, q: Q.q, answers: Q.a, f: Q.f, secs: C.QUIZ_SECONDS });
     }
   }
 }

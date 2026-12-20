@@ -128,11 +128,41 @@ document.addEventListener('pointerdown', () => { audio(); loadSamples(); }, { pa
 // musique du jeu (démarre au premier toucher, bouton pour couper, choix mémorisé)
 const music = $('music'); music.volume = 0.45;
 let musicOn = true; try { musicOn = localStorage.getItem('pinouille-music') !== 'off'; } catch (e) {}
-function syncMusic() { $('bMusic').textContent = musicOn ? '🔊' : '🔇'; if (musicOn) music.play().catch(() => {}); else music.pause(); }
+let btMode = false; // pendant le blind test, la musique du jeu se tait
+const musicWanted = () => musicOn && !btMode;
+function syncMusic() { $('bMusic').textContent = musicOn ? '🔊' : '🔇'; if (musicWanted()) music.play().catch(() => {}); else music.pause(); }
+// extrait du blind test (joué seulement sur le téléphone qui a créé la partie)
+const btAudio = new Audio(); btAudio.preload = 'auto';
+let btUnlocked = false;
+function unlockBt() { // iOS : il faut un premier play() pendant un toucher pour pouvoir jouer plus tard
+  if (btUnlocked) return; btUnlocked = true;
+  btAudio.src = 'audio/wouf.mp3'; btAudio.muted = true;
+  btAudio.play().then(() => { btAudio.pause(); btAudio.muted = false; }).catch(() => { btAudio.muted = false; btUnlocked = false; });
+}
+function itunesLookup(id) { // adresse d'extrait à jour (JSONP, l'API iTunes n'accepte pas fetch)
+  return new Promise((ok) => {
+    const cb = 'itcb' + Date.now() + Math.floor(Math.random() * 1000), sc = document.createElement('script');
+    const end = (v) => { delete window[cb]; sc.remove(); ok(v); };
+    window[cb] = (d) => end(d && d.results && d.results[0] && d.results[0].previewUrl);
+    sc.onerror = () => end(null); setTimeout(() => end(null), 4000);
+    sc.src = `https://itunes.apple.com/lookup?id=${id}&country=FR&callback=${cb}`; document.head.appendChild(sc);
+  });
+}
+function playSong(song) {
+  btAudio.onerror = null; btAudio.pause();
+  let retried = false;
+  btAudio.onerror = async () => { if (retried) return; retried = true; const u = await itunesLookup(song.id); if (u) { btAudio.src = u; btAudio.play().catch(() => {}); } };
+  btAudio.src = song.p; btAudio.currentTime = 0; btAudio.volume = 1; btAudio.play().catch(() => {});
+}
+function setBtMode(on) {
+  if (on === btMode) return; btMode = on;
+  if (!on) btAudio.pause();
+  syncMusic();
+}
 $('bMusic').textContent = musicOn ? '🔊' : '🔇';
 $('bMusic').addEventListener('click', (e) => { e.stopPropagation(); musicOn = !musicOn; try { localStorage.setItem('pinouille-music', musicOn ? 'on' : 'off'); } catch (er) {} syncMusic(); });
-document.addEventListener('pointerdown', () => { if (musicOn && music.paused) music.play().catch(() => {}); }, { passive: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else if (musicOn) music.play().catch(() => {}); });
+document.addEventListener('pointerdown', () => { if (musicWanted() && music.paused) music.play().catch(() => {}); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { music.pause(); btAudio.pause(); } else if (musicWanted()) music.play().catch(() => {}); });
 
 let wakeLock = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => (wakeLock = null)); } } catch (e) {} }
@@ -167,7 +197,7 @@ function renderMe() {
 }
 try { const k = localStorage.getItem('pinouille-kid'); if (KID_IDS.includes(k)) myKid = k; } catch (e) {}
 setTimeout(() => { if (myKid) renderMe(); else showPick(); }, 0);
-$('bCreate').onclick = () => startHost();
+$('bCreate').onclick = () => { unlockBt(); startHost(); };
 // ---------------- classement du mois ----------------
 let monthBack = 'home';
 async function showMonth() {
@@ -273,15 +303,15 @@ function onMsg(m) {
       break;
     case 'you': myKid = m.kid; try { localStorage.setItem('pinouille-kid', myKid); } catch (e) {} renderLobby(); if (lobby.phase === 'lobby' || currentScreen === 'pick' || currentScreen === 'home') show('lobby'); break;
     case 'taken': if (currentScreen !== 'pick') showPick(); $('pickErr').textContent = m.started ? 'La partie a déjà commencé sans ce personnage' : 'Ce personnage est déjà pris !'; break;
-    case 'intro': showIntro(m); break;
-    case 'raceStart': startRace(m); break;
+    case 'intro': setBtMode(!!m.bt); showIntro(m); break;
+    case 'raceStart': setBtMode(false); startRace(m); break;
     case 's': raceState(m); break;
     case 'raceEnd': raceDone = true; break;
-    case 'standings': showStandings(m); break;
-    case 'quizQ': showQuestion(m); break;
+    case 'standings': setBtMode(false); showStandings(m); break;
+    case 'quizQ': setBtMode(!!m.bt); if (m.bt && role === 'host' && m.song) playSong(m.song); showQuestion(m); break;
     case 'answered': quizAnswered(m.kids); break;
     case 'quizReveal': quizReveal(m); break;
-    case 'final': showFinal(m); break;
+    case 'final': setBtMode(false); showFinal(m); break;
   }
 }
 
@@ -626,8 +656,9 @@ function keyVec() {
 let quizN = null, myAns = null;
 function showQuestion(m) {
   quizN = m.n; myAns = null;
-  $('qNum').textContent = `Question ${m.num} / ${m.total}`;
-  $('qText').textContent = m.q; $('qFact').textContent = ''; $('qWho').innerHTML = '';
+  $('qNum').textContent = `${m.bt ? '🎵 Morceau' : 'Question'} ${m.num} / ${m.total}`;
+  $('quiz').classList.toggle('bt', !!m.bt);
+  $('qText').textContent = m.q; $('qFact').textContent = m.bt ? (role === 'host' ? '🔊 Monte le son, c\'est ton téléphone qui joue la musique !' : '🔊 Écoute le téléphone de celui qui a créé la partie') : ''; $('qWho').innerHTML = '';
   $('qAns').innerHTML = '';
   m.a.forEach((txt, i) => {
     const b = document.createElement('button'); b.className = 'c' + i;
@@ -649,7 +680,7 @@ function quizReveal(m) {
   const f = $('qFill'); f.style.transition = 'none'; f.style.width = '0%';
   [...$('qAns').children].forEach((b, j) => { b.classList.remove('dim'); b.classList.add(j === m.c ? 'good' : 'bad'); b.onclick = null; if (j === myAns) b.classList.add('mine'); });
   if (myAns !== null || m.picks[myKid] !== undefined) (m.good.includes(myKid) ? sfx.good : sfx.bad)();
-  $('qFact').textContent = '💡 ' + m.f;
+  $('qFact').textContent = (m.bt ? '' : '💡 ') + m.f;
   let who = m.good.length ? `<div class="hint">Bonne réponse :</div>${m.good.map(mini).join('')}` : '<div class="hint">Personne n\'a trouvé ! 😅</div>';
   if (m.mode === 'coop') who += `<div class="hint" style="margin-top:8px">⏱️ Bonus pour la prochaine manche : <b>+${m.bonus} s</b></div>`;
   else if (m.first) who += `<div class="hint" style="margin-top:8px">⚡ ${name(m.first)} a été le plus rapide (+3)</div>`;
