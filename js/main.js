@@ -725,10 +725,17 @@ function showFinal(m) {
   }
   if (REC.enabled()) h += `<button class="ghost" id="bMonthF">🏆 Classement du mois</button>`;
   h += role === 'host' ? `<button class="green" id="bAgain">Rejouer 🔁</button>` : `<div class="hint" style="margin-top:16px">⏳ ${'L\'hôte'} peut relancer une partie</div>`;
+  h += `<button class="ghost" id="bHome">🏠 Menu principal</button>`;
   $('final').innerHTML = h; show('final');
   if ($('bAgain')) $('bAgain').onclick = () => send({ t: 'again' });
+  $('bHome').onclick = goHome;
   if ($('bMonthF')) $('bMonthF').onclick = () => setTimeout(showMonth, 600); // laisse le temps à l'hôte d'enregistrer
   sfx.fanfare(); confetti();
+}
+// retour à l'accueil : on quitte la partie proprement en rechargeant la page (sans le code de salon)
+function goHome() {
+  const q = new URLSearchParams(location.search); q.delete('code');
+  const qs = q.toString(); location.href = location.pathname + (qs ? '?' + qs : '');
 }
 function confetti() {
   const cs = ['#d62828', '#f5c518', '#27ae60', '#2e86de', '#fff'];
